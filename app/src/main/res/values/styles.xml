@@ -1,0 +1,13 @@
+<resources>
+    <style name="AppTheme" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:fontFamily">sans</item>
+        <item name="android:colorAccent">#2455D6</item>
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowLightNavigationBar">true</item>
+        <item name="android:statusBarColor">#F8FAFC</item>
+        <item name="android:navigationBarColor">#F8FAFC</item>
+        <item name="android:windowActionModeOverlay">true</item>
+        <item name="android:windowBackground">#F8FAFC</item>
+    </style>
+    <string name="accessibility_description">仅在你主动选择的应用出现已适配的支付成功页时自动截图识别并记账，或由你主动摇一摇补录。识别在本机完成，截图与账本不上传；不读取聊天，不读取短信或其他应用通知，不代你点击、收款或支付。可随时在应用内暂停自动识别、关闭摇一摇或撤销无障碍授权。</string>
+</resources>

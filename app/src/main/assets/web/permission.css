@@ -1,0 +1,164 @@
+/* Reference V21 permission-sheet geometry; backend status and actions are supplied by Android. */
+#detailDialog.sms-sheet{width:100%;max-width:430px;max-height:calc(100% - 24px);margin:0 auto;bottom:0;padding-bottom:calc(24px + var(--safe-bottom,0px));z-index:75;box-shadow:none}
+#detailDialog::backdrop{background:#23394c55;backdrop-filter:blur(4px)}
+body.permission-open>.workspace{filter:blur(4px);pointer-events:none}
+#detailDialog .sms-sheet-close{width:30px;height:30px;padding:0;font-size:23px;min-height:30px}
+#detailDialog .sms-sheet-close:before{content:'';position:absolute;inset:-9px}
+#detailDialog .permission-shield{font-size:40px}
+#detailDialog .permission-privacy{margin:16px 0}
+#detailDialog .permission-intro{margin:0;line-height:1.7}
+#detailDialog .permission-mini i{font-size:23px}
+#detailDialog .permission-steps p{margin:10px 0;font-size:11px}
+#detailDialog .permission-guide-title b{white-space:nowrap}
+#detailDialog .permission-guide-title>span{font-size:11px}
+#detailDialog .permission-mini span{font-size:10px}
+#detailDialog .setup-copy{color:#818ba0;font-size:14px;line-height:1.8;margin:0 0 18px}
+#detailDialog .setup-copy.small{font-size:13px}
+#detailDialog .permission-cta{display:block;font-size:17px;min-height:50px;font-weight:500;line-height:1.3}
+#detailDialog .setup-message{font-size:12px;color:#7c889b;line-height:1.7;margin:10px 0 0;overflow-wrap:anywhere}
+#detailDialog .setup-message:empty{display:none}
+#detailDialog .setup-footer{font-size:12px;color:#818ba0;text-align:center;line-height:1.7;margin:12px 0 0}
+#detailDialog .shake-setup-row{display:flex;align-items:center;padding:15px 0;border-bottom:1px solid #edf1f5;min-height:74px;width:100%;background:transparent;text-align:left;color:inherit}
+#detailDialog .shake-setup-row>.permission-step-number{flex-shrink:0;margin-right:12px}
+#detailDialog .shake-setup-copy{flex:1;min-width:0}
+#detailDialog .shake-setup-copy b{font-size:14px}
+#detailDialog .shake-setup-copy p{font-size:13px;line-height:1.7;margin:5px 0 0;color:#818ba0}
+#detailDialog .shake-setup-status{font-size:12px;color:#939dae;margin-left:12px;white-space:nowrap}
+#detailDialog .shake-setup-status.done{color:#279e80}
+#detailDialog .configured{font-size:13px;color:#279e80;margin:0 0 10px}
+#detailDialog .secondary{font-weight:400}
+#detailDialog.setup-sheet #setup-primary{margin-top:20px}
+.no-flex-gap #detailDialog .permission-guide-title>span{margin-left:12px}
+.no-flex-gap #detailDialog .permission-privacy>div{margin-left:13px}
+.no-flex-gap #detailDialog .permission-mini span{margin-top:14px}
+@media(prefers-reduced-motion:reduce){#detailDialog{animation:none!important}}
+@media(orientation:landscape){#detailDialog.sms-sheet{max-width:560px;max-height:94%}}
+
+/* The independent upload choice remains readable without hiding the primary action. */
+#detailDialog.page-auto-consent .permission-shield{width:48px;height:48px;font-size:27px;margin:0 auto 12px}
+#detailDialog.page-auto-consent h2{font-size:20px;line-height:1.4;margin:0 0 10px}
+#detailDialog.page-auto-consent .setup-copy{font-size:13px;line-height:1.6;margin:0 0 12px}
+#detailDialog.page-auto-consent .permission-guide{padding:14px;margin:12px 0;border-radius:18px}
+#detailDialog.page-auto-consent .permission-guide p{font-size:13px;line-height:1.65;margin:0 0 12px}
+#detailDialog.page-auto-consent .permission-guide p:last-child{margin-bottom:0}
+#detailDialog.page-auto-consent .permission-guide b{display:block;font-size:13px}
+#detailDialog.page-auto-consent .permission-guide br{display:none}
+#detailDialog.page-auto-consent .setup-message{font-size:12px;line-height:1.6;margin:10px 0}
+#detailDialog.page-auto-consent .permission-cta{font-size:15px;width:100%}
+
+/* V30 sequential setup reference. Overflow stays available for accessibility and small screens. */
+#detailDialog.system-flow{padding:36px 19px 22px;max-height:94dvh;color:#101a2b}
+#detailDialog.system-flow .flow-progress{margin:14px 0 21px}
+#detailDialog.system-flow .sms-sheet-close{width:29px;height:29px;background:#f0f2f6;border-radius:50%;right:15px;top:15px;font-size:22px;color:#566174}
+#detailDialog.system-flow button{cursor:pointer}
+#detailDialog.system-flow .permission-cta{margin-top:9px;min-height:43px;border-radius:24px;background:linear-gradient(110deg,#2047ad,#0c36a1);font-size:15px;font-weight:600}
+#detailDialog.system-flow .system-ready{background:#eaf8f3;display:flex;align-items:center;gap:10px;border-radius:10px;padding:14px;font-size:12px;min-height:53px}
+#detailDialog.system-flow .system-ready>i{font-size:27px;color:#0ca780}
+#detailDialog.system-flow .system-ready>div{flex:1}
+#detailDialog.system-flow .system-ready>button{margin-left:auto;color:#607184;white-space:nowrap}
+#detailDialog.system-flow .system-hero{text-align:center;margin:12px 0 9px}
+#detailDialog.system-flow .system-hero-icon{width:76px;height:76px;background:radial-gradient(circle,#dee4f3,#eaeef7);border-radius:50%;display:grid;place-items:center;margin:0 auto 10px;color:#0b349c;font-size:37px}
+#detailDialog.system-flow .system-hero h2{font-size:24px;text-align:center;margin:9px 0;font-weight:700;line-height:1.35;padding:0}
+#detailDialog.system-flow .system-hero p,#detailDialog.system-flow .background-heading p{font-size:13px;color:#81899a;line-height:1.6;margin:0}
+#detailDialog.system-flow .system-target{border-radius:20px;background:#e3e8f5;color:#28448c;font-size:11px;font-weight:600;width:max-content;max-width:100%;text-align:center;padding:5px 15px;margin:9px auto 13px}
+#detailDialog.system-flow .flow-system-steps{background:#edf6ff;border-radius:12px;padding:14px 16px;margin:11px 0}
+#detailDialog.system-flow .flow-system-steps p{font-size:13px;margin:11px 0;display:flex;align-items:center;gap:12px}
+#detailDialog.system-flow .flow-system-steps em{background:linear-gradient(145deg,#6faaff,#1a7af0);width:24px;height:24px;flex-shrink:0}
+#detailDialog.system-flow .flow-system-steps small{display:block;padding-left:36px;font-size:10px;color:#7d8a9f}
+#detailDialog.system-flow .system-help{display:flex;align-items:center;gap:14px;width:100%;padding:13px 15px;text-align:left;border-radius:12px;background:#f3f5fa;margin:10px 0;font-size:13px}
+#detailDialog.system-flow .system-help>i{color:#349bba;font-size:25px}
+#detailDialog.system-flow .system-help>span{flex:1}
+#detailDialog.system-flow .system-help b{display:block;font-size:12px;margin-bottom:4px}
+#detailDialog.system-flow .system-help small{font-size:11px;color:#8590a2}
+#detailDialog.system-flow .system-secondary{display:block;width:100%;min-height:40px;padding:10px 14px;background:#edf0f5;color:#34425b;font-size:13px;font-weight:600;border-radius:24px;margin:6px 0}
+#detailDialog.system-flow .system-note{background:#f2f5fa;display:flex;align-items:flex-start;gap:11px;font-size:11px;line-height:1.65;color:#718099;border-radius:11px;padding:13px;margin:9px 0}
+#detailDialog.system-flow .system-note>i{font-size:18px;flex-shrink:0;color:#8291a7;margin-top:1px}
+#detailDialog.system-flow .flow-tiny{font-size:10px;line-height:1.65;margin:8px 0;color:#939bad}
+#detailDialog.system-flow .flow-back{font-size:12px;margin:7px 0;padding:5px}
+#detailDialog.system-flow .restriction-steps{background:#ecf0f9;padding:16px;border-radius:13px;margin:15px 0}
+#detailDialog.system-flow .restriction-steps>div{display:flex;align-items:flex-start;gap:16px;padding:7px 0 17px}
+#detailDialog.system-flow .restriction-steps em{background:#0c38a8;width:29px;height:29px;display:grid;place-items:center;font-style:normal;border-radius:50%;color:#fff;flex-shrink:0}
+#detailDialog.system-flow .restriction-steps b{font-size:14px}
+#detailDialog.system-flow .restriction-steps small{display:block;font-size:11px;color:#8290a2;margin-top:7px}
+#detailDialog.system-flow .system-chips{display:flex;align-items:center;flex-wrap:wrap;gap:7px;margin:5px 0 21px}
+#detailDialog.system-flow .system-chips>span{background:#eaeef8;border-radius:18px;padding:7px 10px;color:#26438e;font-size:10px}
+#detailDialog.system-flow .system-chips>small{font-size:9px;color:#7c879c}
+#detailDialog.system-flow .background-heading{text-align:center;margin:15px 0}
+#detailDialog.system-flow .background-heading h2{font-size:23px;text-align:center;margin:0 0 8px;line-height:1.4}
+#detailDialog.system-flow .background-accordion{display:grid;gap:6px}
+#detailDialog.system-flow .background-item{background:#f3f5fa;border-radius:12px;padding:0 9px 1px}
+#detailDialog.system-flow .background-item.expanded{background:linear-gradient(130deg,#e9edf8,#eff2fb)}
+#detailDialog.system-flow .background-toggle{display:flex;align-items:center;gap:12px;width:100%;padding:12px 4px;font-size:13px;text-align:left}
+#detailDialog.system-flow .background-toggle>em{background:#bfc6d2;border-radius:50%;color:#fff;width:27px;height:27px;display:grid;place-items:center;font-style:normal;flex-shrink:0}
+#detailDialog.system-flow .expanded .background-toggle>em{background:linear-gradient(130deg,#2b57c7,#062d90)}
+#detailDialog.system-flow .background-toggle>b{flex:1}
+#detailDialog.system-flow .background-badge{font-size:10px;padding:5px 10px;border-radius:15px;background:#e9eef5;color:#7e8b9c;white-space:nowrap}
+#detailDialog.system-flow .expanded .background-badge{background:#dde3f3;color:#2f4c98}
+#detailDialog.system-flow .background-badge.confirmed{background:#e0e5f3;color:#26438e}
+#detailDialog.system-flow .background-badge.skipped{background:#fff2de;color:#b1874b}
+#detailDialog.system-flow .background-detail{background:#fff;border-radius:11px;display:flex;gap:13px;padding:15px 10px;margin-bottom:7px;align-items:flex-start}
+#detailDialog.system-flow .background-detail>div:last-child{flex:1;min-width:0}
+#detailDialog.system-flow .background-detail p,#detailDialog.system-flow .background-detail b{font-size:12px;line-height:1.7;margin:0 0 12px}
+#detailDialog.system-flow .background-symbol{width:56px;height:56px;background:#eaeef8;color:#0b35a1;border-radius:50%;display:grid;place-items:center;font-size:29px;flex-shrink:0}
+#detailDialog.system-flow .background-path{padding:11px;border-radius:11px;background:#f4f6fa;font-size:10px;line-height:1.7}
+#detailDialog.system-flow .background-path small{display:block;color:#97a0ae;font-size:9px;margin-top:4px}
+#detailDialog.system-flow .background-detail ol{padding-left:20px;font-size:11px;line-height:2.4;color:#63748b}
+#detailDialog.system-flow .recent-task-art{padding:8px 0 0;height:155px;overflow:hidden}
+#detailDialog.system-flow .recent-phone{position:relative;width:122px;height:177px;border:4px solid #526a83;border-radius:23px;background:linear-gradient(#dfe9f5,#f7fbff);margin:auto;padding:20px 12px;box-shadow:inset 0 0 0 2px #b5c5d7,0 4px 12px #58708b18}
+#detailDialog.system-flow .recent-phone>small{font-size:8px;color:#6881a1}
+#detailDialog.system-flow .recent-app{background:white;box-shadow:0 0 12px #536b8c2b;border-radius:10px;padding:12px 6px;margin-top:12px;text-align:center;display:grid;gap:7px}
+#detailDialog.system-flow .recent-app i{font-size:26px;color:#0c37a7}
+#detailDialog.system-flow .recent-app b{font-size:9px}
+#detailDialog.system-flow .recent-app>span{color:#b8c6cf;font-size:7px}
+#detailDialog.system-flow .recent-lock{position:absolute;top:51px;right:12px;background:#2a87fa;border:2px solid #fff;color:white;border-radius:50%;width:24px;height:24px;display:grid;place-items:center;font-size:10px}
+#detailDialog.system-flow .recent-directions{display:flex;justify-content:center;gap:8px;font-size:8px;color:#4a657b;padding:7px 0}
+#detailDialog.system-flow .recognition-summary{background:#f3f5fa;border-radius:13px;padding:4px 16px;margin:20px 0 8px}
+#detailDialog.system-flow .recognition-summary>div{display:flex;gap:13px;align-items:center;padding:14px 0;border-bottom:1px solid #e5eaf0;font-size:12px}
+#detailDialog.system-flow .recognition-summary>div:last-child{border-bottom:0}
+#detailDialog.system-flow .recognition-summary i{font-size:18px;width:20px}
+#detailDialog.system-flow .recognition-summary span{flex:1}
+#detailDialog.system-flow .recognition-summary b{font-size:11px;color:#153996;font-weight:500}
+#detailDialog.system-flow .flow-sample{display:flex;gap:16px;align-items:center;padding:17px;background:#edf7ff;border-radius:14px;margin:15px 0}
+#detailDialog.system-flow .flow-sample>i{font-size:33px;color:#337eaa}
+#detailDialog.system-flow .flow-sample b{font-size:14px}
+#detailDialog.system-flow .flow-sample small{display:block;color:#8b98aa;line-height:1.8;font-size:11px;margin-top:6px}
+#detailDialog.system-flow{max-height:calc(100% - 16px);overflow:auto;padding:28px 18px 18px;border-radius:28px 28px 0 0;background:#fff}
+#detailDialog.system-flow:before{content:'';display:block;width:32px;height:4px;border-radius:4px;background:#cbd2dc;margin:-17px auto 16px}
+#detailDialog.system-flow .flow-progress{display:flex;align-items:center;gap:6px;margin:10px 0 17px}
+#detailDialog.system-flow .flow-progress>span{display:flex;align-items:center;gap:6px;font-size:11px;color:#7b8797;white-space:nowrap}
+#detailDialog.system-flow .flow-progress b{display:grid;place-items:center;width:25px;height:25px;border-radius:50%;background:#c5cbd4;color:#fff}
+#detailDialog.system-flow .flow-progress>span.done,#detailDialog.system-flow .flow-progress>span.active{color:#249e80}
+#detailDialog.system-flow .flow-progress>span.done b,#detailDialog.system-flow .flow-progress>span.active b{background:linear-gradient(130deg,#2bc7ac,#00966f)}
+#detailDialog.system-flow .flow-progress>i{height:2px;background:#e4e8ed;flex:1}
+#detailDialog.system-flow .system-hero{padding:4px 0 8px;margin:8px 0}
+#detailDialog.system-flow .system-hero-icon{width:60px;height:60px;font-size:29px;margin:0 auto 8px}
+#detailDialog.system-flow .system-hero h2,#detailDialog.system-flow .background-heading h2{font-size:22px;margin:7px 0 5px}
+#detailDialog.system-flow .flow-system-steps{padding:12px 14px;margin:9px 0}
+#detailDialog.system-flow .flow-system-steps em{display:grid;place-items:center;font-style:normal;border-radius:50%;color:#fff}
+#detailDialog.system-flow .system-ready small{display:block;margin-top:5px;color:#69768b;font-size:11px;overflow-wrap:anywhere}
+#detailDialog.system-flow .system-ready button{min-height:40px}
+#detailDialog.system-flow .system-help{padding:11px;margin:8px 0;min-height:48px}
+#detailDialog.system-flow .background-heading{margin:10px 0}
+#detailDialog.system-flow .background-toggle{padding:11px 4px;min-height:48px}
+#detailDialog.system-flow .permission-cta,#detailDialog.system-flow .system-secondary{width:100%;min-height:48px;padding:12px;margin-top:8px;font-size:14px}
+#detailDialog.system-flow .flow-back{display:block;width:100%;min-height:44px;color:#25428d;font-size:12px;margin:0;padding:10px}
+#detailDialog.system-flow .flow-tiny{font-size:10px;line-height:1.6;margin:7px 0;color:#69768b}
+#detailDialog.system-flow .center{text-align:center}
+#detailDialog.system-flow .recognition-summary{margin:10px 0;padding:3px 12px}
+#detailDialog.system-flow .recognition-summary>div{padding:12px 0}
+#detailDialog.system-flow .recognition-summary b{max-width:52%;overflow-wrap:anywhere;text-align:right}
+#detailDialog.system-flow .recent-directions{text-align:center;line-height:1.8;font-size:10px}
+#detailDialog.system-flow .system-note{color:#63718a}
+#detailDialog.system-flow .background-toggle b{white-space:normal}
+#detailDialog.system-flow .sms-sheet-close{z-index:2}
+@media(max-width:350px){#detailDialog.system-flow{padding:28px 14px 16px}#detailDialog.system-flow .flow-progress>span{font-size:10px;gap:4px}#detailDialog.system-flow .flow-progress b{width:22px;height:22px}#detailDialog.system-flow .background-toggle{gap:7px}#detailDialog.system-flow .background-badge{padding:5px 7px}}
+
+/* Only inside the authorization sheet; public build facts, no persistent banner. */
+.setup-device{margin:0 48px 12px 0;color:#73847f;font-size:12px;line-height:1.5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.setup-message{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+
+/* Background settings can be revisited after every system change. */
+#detailDialog.system-flow .recognition-summary>.background-summary{display:flex;align-items:center;gap:13px;width:100%;min-height:48px;padding:12px 0;background:transparent;color:inherit;text-align:left;font-size:12px}
+#detailDialog.system-flow .background-summary>i:last-child{width:auto;font-size:12px;color:#63718a}
+#detailDialog.system-flow .recognition-summary .needs-check{color:#945319}
+#detailDialog.system-flow .background-summary:focus-visible{outline:2px solid #153996;outline-offset:3px;border-radius:6px}

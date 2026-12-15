@@ -1,0 +1,100 @@
+# 柒账 · 每一笔都有数
+
+<p align="center"><img src="brand/logo.png" width="120" alt="柒账"></p>
+
+柒账是一款**本地离线**的 Android 记账应用：支付后自动识别记账，漏记可摇一摇或导入截图补录；支持两级分类、多账户与资产总览、账单汇总与导入导出。所有识别、账本与统计都在本机完成，不联网、不注册账号。
+
+- 包名：`com.qizhang.ledger` ｜ 应用名：柒账 ｜ 当前版本：`0.5.114-v6`（versionCode 121）
+- 作者 GitHub：[qiqi2333333](https://github.com/qiqi2333333)
+
+## 功能概览
+
+- **支付自动识别**：开启微信 / 支付宝开关后，无障碍服务在支付成功页本地截图并离线 OCR 识别，自动生成支出账单。
+- **摇一摇补录**：在账单详情或支付结果页摇动手机即可识别当前页面并记账。
+- **手动记账**：两级分类（主分类 + 子分类就地展开）、自定义分类与图标、`+ − × ÷` 计算键盘、保存再记。
+- **资产与账户**：银行卡（137 家机构）、电子钱包（9 种）、现金与其他分类；支持自定义上传账户图标、账户转账与默认扣款偏好。
+- **账单与统计**：月度收支筛选、搜索、账单详情编辑、右滑删除、分类/账户统计。
+- **导入导出**：支持支付宝、微信导出的官方账单 `xlsx` 与 `csv`（自动识别 UTF-8 / GBK 与表头），可导出为支付宝 / 微信 / 通用 CSV 格式。
+- **账单汇总与备份**：按条件汇总月度账单，ZIP 完整备份与恢复（含账户、分类与截图）。
+- **问题诊断**：导出 `柒账-yyyyMMdd-HHmmss.zip` 诊断包，包含自动问题分析、权限与通道状态、限时事件日志与应用错误记录，便于定位故障。
+- **隐私**：不申请网络权限、不联网、无统计与埋点；仅在用户主动开启时使用无障碍与相册/文件能力。
+
+## 目录结构
+
+```
+app/                  Android 应用模块（Kotlin + WebView 界面资源）
+core/                 核心逻辑模块（隐私过滤、权限指引等）
+gradle/               Gradle Wrapper 配置
+scripts/              构建输入准备脚本（OCR SDK 源码、V6 模型与资源）
+third_party/          OCR 运行时许可证与上游锁定配置
+tools/                构建期资源处理（Web 资源准备、许可审计等）
+```
+
+界面层位于 `app/src/main/assets/web/`，由本地 WebView 加载；原生桥接位于 `app/src/main/java/net/ankio/ledger/ui/LedgerWebBridge.kt`。
+
+## 从源码构建
+
+环境要求：
+
+| 项 | 版本 |
+| --- | --- |
+| JDK | 21（Temurin 或 Android Studio 自带 JDK 25 以外的 JDK 21） |
+| Android SDK | Platform 36、Build-Tools 35.0.0 |
+| Python | 3.10+（构建准备脚本） |
+| Node.js | 18+（仅 Release 资源混淆与工具使用） |
+| Gradle | 8.11.1（由 `gradlew` 自动使用） |
+
+步骤：
+
+1. 克隆仓库并进入目录。
+2. 准备 OCR 构建输入（首次必须执行，仓库不包含 `.tools/` 生成物）：
+
+   ```bash
+   python scripts/prepare-ledger-build.py
+   ```
+
+   脚本会拉取固定版本的 PaddleOCR SDK 源码与 V6 Tiny 模型，生成 `.tools/ocr-ab` 与 `.tools/ocr-native`。
+3. 新建 `local.properties` 指向本机 Android SDK：
+
+   ```properties
+   sdk.dir=C\:\\Users\\<你的用户名>\\AppData\\Local\\Android\\Sdk
+   ```
+
+4. 配置签名（可选，仅发布包需要）：在项目根目录创建 `keystore/keystore.properties` 与你的 keystore 文件：
+
+   ```properties
+   storeFile=keystore/你的密钥.jks
+   storePassword=***
+   keyAlias=***
+   keyPassword=***
+   ```
+
+   未配置时 Debug 构建使用默认调试签名；配置后 Debug 与 Release 统一使用该固定密钥，后续版本可直接覆盖升级。
+
+5. 构建：
+
+   ```bash
+   # 真机（arm64-v8a）
+   ./gradlew -PledgerAbi=arm64-v8a :app:assembleRelease
+
+   # 模拟器（x86_64）
+   ./gradlew -PledgerAbi=x86_64 :app:assembleDebug
+   ```
+
+   也可以在 `gradle.properties` 中设置 `ledgerAbi=arm64-v8a` 或 `x86_64`，再用 Android Studio 直接运行 `app`。
+
+## 诊断包格式
+
+「我的 → 问题诊断 → 导出诊断包（ZIP）」会生成 `柒账-yyyyMMdd-HHmmss.zip`，包含 `manifest.json`（`format=qizhang-diagnostics-bundle`、`schema=1`、文件清单与 SHA-256）、`issues.json`（自动问题分析）、`summary.json`、`device.json`、`permissions.json`、`channels.json`、`data.json`、`events.json`、`errors.json`、`attempts.json` 与 `README.txt`。诊断包不含账单明细、账户名、截图或密钥。
+
+## 隐私
+
+- 不联网、不申请网络权限、不注册账号、无第三方统计或埋点。
+- 账单、账户、分类、截图与设置仅保存在设备本地；卸载应用或清除数据即删除。
+- 无障碍（页面识别）仅在你主动开启并选择的应用中识别支付成功页，也可随时关闭或撤销系统授权。
+
+## 开源许可与致谢
+
+- 本项目代码以 **GPL-3.0-only** 开源，全文见 [LICENSE](LICENSE)。
+- 本项目在既有的 GPL-3.0-only 开源记账项目基础上修改演进而来，保留其许可、历史署名与第三方声明，详见 [NOTICE.md](NOTICE.md)。
+- 本地 OCR 基于 PaddleOCR（Apache-2.0）与 ONNX Runtime（MIT）等组件；第三方组件、模型与字体的许可及对应源码说明见 `NOTICE.md`、`third_party/ocr-runtime/`，应用内可在「关于 → 许可与第三方声明」离线查看。

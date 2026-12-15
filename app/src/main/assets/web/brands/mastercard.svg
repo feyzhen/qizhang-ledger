@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" role="img" aria-label="Mastercard">
+  <title>Mastercard</title>
+  <circle cx="7.5" cy="12" r="7.5" fill="#EB001B"/>
+  <circle cx="16.5" cy="12" r="7.5" fill="#F79E1B"/>
+  <path d="M12 6A7.5 7.5 0 0 1 12 18A7.5 7.5 0 0 1 12 6Z" fill="#FF5F00"/>
+</svg>
