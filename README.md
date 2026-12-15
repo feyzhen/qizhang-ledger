@@ -19,6 +19,26 @@
 - **问题诊断**：导出 `柒账-yyyyMMdd-HHmmss.zip` 诊断包，包含自动问题分析、权限与通道状态、限时事件日志与应用错误记录，便于定位故障。
 - **隐私**：不申请网络权限、不联网、无统计与埋点；仅在用户主动开启时使用无障碍与相册/文件能力。
 
+## 下载安装
+
+从 [Releases 页面](https://github.com/qiqi2333333/qizhang-ledger/releases) 下载最新版本的 APK：
+
+| 安装包 | 适用设备 |
+| --- | --- |
+| `qizhang-*-release-arm64-v8a.apk` | 绝大多数真机（ARM64 架构），推荐 |
+| `qizhang-*-release-x86_64.apk` | x86_64 模拟器 / 少数 Intel 平板 |
+
+不确定机型架构时选 **arm64-v8a**。安装需 Android 11（API 30）及以上。
+
+- 首次安装会请求无障碍与通知权限，用于支付后自动识别；不授权也可手动记账。
+- 新包名 `com.qizhang.ledger` 与官方花有谱互不冲突，可共存；数据相互独立。
+- 版本 `0.5.114-v6`（versionCode 121）的 SHA-256 校验值：
+
+```
+a4d02de604e7787acf6e30da12a39cf37cd975ee8d07179ba0eda5db61ef57b9  qizhang-0.5.114-release-arm64-v8a.apk
+4fb5cdfb706bf6d5f6d9f3cbee2edcf2118e686464294503356e5002cd3b83a6  qizhang-0.5.114-release-x86_64.apk
+```
+
 ## 目录结构
 
 ```
