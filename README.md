@@ -4,7 +4,7 @@
 
 柒账是一款**本地离线**的 Android 记账应用：支付后自动识别记账，漏记可摇一摇或导入截图补录；支持两级分类、多账户与资产总览、账单汇总与导入导出。所有识别、账本与统计都在本机完成，不联网、不注册账号。
 
-- 包名：`com.qizhang.ledger` ｜ 应用名：柒账 ｜ 当前版本：`0.5.114-v6`（versionCode 121）
+- 包名：`com.qizhang.ledger` ｜ 应用名：柒账 ｜ 当前版本：`0.5.115-v1`（versionCode 122）
 - 作者 GitHub：[qiqi2333333](https://github.com/qiqi2333333)
 
 ## 功能概览
@@ -33,11 +33,11 @@
 
 - 首次安装会请求无障碍与通知权限，用于支付后自动识别；不授权也可手动记账。
 - 新包名 `com.qizhang.ledger` 与官方花有谱互不冲突，可共存；数据相互独立。
-- 版本 `0.5.114-v6`（versionCode 121）的 SHA-256 校验值：
+- 版本 `0.5.115-v1`（versionCode 122）的 SHA-256 校验值：
 
 ```
-bdab83c97a291fa246a30a87e81b9fadb39d90b19cb461fefc36d04d771e1cde  qizhang-0.5.114-release-arm64-v8a.apk
-e72faf3d249df555066249dc5fdfbafabdf0b949ca0017d5a167832ffbdc8567  qizhang-0.5.114-release-x86_64.apk
+1d072bfab6b353cf9ccf98fa7013196ec43d11e8628d27cb3e75faeb5ee575eb  qizhang-0.5.115-v1-release-arm64-v8a.apk
+3f840287ef7d8059f38cb8d280280621d0836ec22edf9921f06be1420f114edb  qizhang-0.5.115-v1-release-x86_64.apk
 ```
 
 ## 目录结构
