@@ -32,6 +32,8 @@ const RecordExperience=(()=>{
   $('manual-account').onclick=()=>AccountExperience.choose(manualType==='income'?'选择存入账户':'选择支出账户',manual.accountUid,uid=>setManualAccount(uid));
   $('manual-time').onchange=()=>{const time=new Date($('manual-time').value).getTime();if(Number.isFinite(time)){manual.occurredAt=time;manualFields();remember()}};
   document.querySelectorAll('#manual-type button').forEach(b=>b.addEventListener('click',()=>manualFields()));
+  const manualDate=fields.querySelector('.manual-date');
+  if(manualDate)manualDate.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();if(typeof openDateTimeWheel!=='function')return;openDateTimeWheel($('manual-time').value,v=>{$('manual-time').value=v;$('manual-time').dispatchEvent(new Event('change'))})});
   manualFields(true);
  }
  function render(){

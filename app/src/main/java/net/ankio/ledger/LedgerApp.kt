@@ -60,7 +60,91 @@ class LedgerApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val taskRecovery = CompletableDeferred<Unit>()
     val revision = MutableStateFlow(0L)
-    val store by lazy { LedgerStore(this) }
+    private val bookPrefs by lazy { getSharedPreferences("qizhang.books", MODE_PRIVATE) }
+    private val bookStores = java.util.concurrent.ConcurrentHashMap<String, LedgerStore>()
+    @Volatile private var activeBookId: String? = null
+    val currentBookId: String get() = activeBookId ?: (bookPrefs.getString("current", "default") ?: "default").also { activeBookId = it }
+    private fun bookDbName(id: String) = if (id == "default") "ledger.db" else "ledger-$id.db"
+    val store: LedgerStore get() {
+        val id = currentBookId
+        return bookStores[id] ?: synchronized(bookStores) {
+            bookStores.getOrPut(id) { LedgerStore(this, bookDbName(id)) }
+        }
+    }
+    private fun storedBooks(): org.json.JSONArray = try {
+        org.json.JSONArray(bookPrefs.getString("list", "[]") ?: "[]")
+    } catch (_: Exception) { org.json.JSONArray() }
+    private fun saveStoredBooks(array: org.json.JSONArray) { bookPrefs.edit().putString("list", array.toString()).apply() }
+    @Synchronized fun booksJson(): org.json.JSONObject {
+        val array = org.json.JSONArray()
+        array.put(org.json.JSONObject().put("id", "default").put("name", "首页账本").put("builtin", true))
+        val stored = storedBooks()
+        for (i in 0 until stored.length()) {
+            val item = stored.optJSONObject(i) ?: continue
+            val id = item.optString("id"); val name = item.optString("name")
+            if (id.isNotBlank() && name.isNotBlank() && id != "default") array.put(org.json.JSONObject().put("id", id).put("name", name))
+        }
+        return org.json.JSONObject().put("ok", true).put("current", currentBookId).put("books", array)
+    }
+    @Synchronized fun createBook(name: String): org.json.JSONObject {
+        val clean = name.trim()
+        require(clean.isNotEmpty() && clean.codePointCount(0, clean.length) <= 20) { "账本名称需为 1 至 20 个字符" }
+        val books = booksJson().getJSONArray("books")
+        for (i in 0 until books.length()) require(books.getJSONObject(i).getString("name").trim() != clean) { "已存在同名账本" }
+        val id = java.util.UUID.randomUUID().toString().replace("-", "").take(12)
+        val stored = storedBooks()
+        stored.put(org.json.JSONObject().put("id", id).put("name", clean))
+        saveStoredBooks(stored)
+        selectBook(id)
+        return org.json.JSONObject().put("ok", true).put("id", id).put("name", clean)
+    }
+    @Synchronized fun selectBook(id: String): org.json.JSONObject {
+        val books = booksJson().getJSONArray("books")
+        var exists = false
+        for (i in 0 until books.length()) if (books.getJSONObject(i).getString("id") == id) { exists = true; break }
+        require(exists) { "账本不存在" }
+        if (id != currentBookId) {
+            bookPrefs.edit().putString("current", id).apply()
+            activeBookId = id
+            changed()
+        }
+        return org.json.JSONObject().put("ok", true).put("id", id)
+    }
+    @Synchronized fun deleteBook(id: String): org.json.JSONObject {
+        require(id != "default") { "默认账本不能删除" }
+        val stored = storedBooks()
+        val remaining = org.json.JSONArray()
+        var removed = false
+        for (i in 0 until stored.length()) {
+            val item = stored.optJSONObject(i) ?: continue
+            if (item.optString("id") == id) { removed = true; continue }
+            remaining.put(item)
+        }
+        require(removed) { "账本不存在" }
+        saveStoredBooks(remaining)
+        val wasCurrent = currentBookId == id
+        if (wasCurrent) {
+            bookPrefs.edit().putString("current", "default").apply()
+            activeBookId = "default"
+        }
+        val dbName = bookDbName(id)
+        val storeToClose = bookStores.remove(id)
+        if (storeToClose != null) {
+            runCatching {
+                storeToClose.all().forEach { record ->
+                    storeToClose.captureHistory(record.id).forEach { history ->
+                        screenshots.release("ledger:$dbName:${record.id}:history:${history.sequence}")
+                    }
+                    screenshots.release("ledger:$dbName:${record.id}")
+                }
+            }
+            runCatching { storeToClose.close() }
+        }
+        deleteDatabase(dbName)
+        getSharedPreferences("qizhang_change_log", MODE_PRIVATE).edit().remove("log:$dbName").remove("next:$dbName").apply()
+        if (wasCurrent) changed()
+        return org.json.JSONObject().put("ok", true).put("id", id).put("current", currentBookId)
+    }
     val tasks by lazy { RecognitionTasks(this) }
     val screenshots by lazy { ScreenshotStore.get(this) }
     val monthlyBudget by lazy { MonthlyBudget(this) }

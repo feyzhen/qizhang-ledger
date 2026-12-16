@@ -796,6 +796,48 @@ class LedgerWebBridge(private val activity: MainActivity) {
         JSONObject().put("ok",true).toString()
     } catch(error:Exception) { failure(error.message ?: "分类保存失败").toString() }
 
+    @JavascriptInterface
+    fun books(): String = try { app.booksJson().toString() } catch (error: Exception) { failure(error.message ?: "账本读取失败").toString() }
+
+    @JavascriptInterface
+    fun createBook(name: String): String = try {
+        checkInput(name.length <= 80, "账本名称过长")
+        app.createBook(name).toString()
+    } catch (error: Exception) { failure(error.message ?: "新建账本失败").toString() }
+
+    @JavascriptInterface
+    fun switchBook(id: String): String = try {
+        checkInput(id.length in 1..64, "账本标识无效")
+        app.selectBook(id).toString()
+    } catch (error: Exception) { failure(error.message ?: "切换账本失败").toString() }
+
+    @JavascriptInterface
+    fun deleteBook(id: String): String = try {
+        checkInput(id.length in 1..64, "账本标识无效")
+        app.deleteBook(id).toString()
+    } catch (error: Exception) { failure(error.message ?: "删除账本失败").toString() }
+
+    @JavascriptInterface
+    fun changeLog(): String = try {
+        val items = JSONArray()
+        app.store.changeLogEntries().forEach { entry ->
+            items.put(JSONObject().put("id", entry.id).put("at", entry.at).put("kind", entry.kind).put("summary", entry.summary))
+        }
+        JSONObject().put("ok", true).put("items", items).toString()
+    } catch (error: Exception) { failure(error.message ?: "改动记录读取失败").toString() }
+
+    @JavascriptInterface
+    fun undoChange(id: Long): String = try {
+        checkInput(id in 1..MAX_SAFE_INTEGER, "改动记录编号无效")
+        app.store.undoChange(id)
+        app.changed()
+        JSONObject().put("ok", true).toString()
+    } catch (error: InvalidInput) {
+        failure(error.message ?: "撤销失败").toString()
+    } catch (error: Exception) {
+        failure(error.message ?: "撤销失败，请重试").toString()
+    }
+
     private fun string(input: JSONObject, key: String, maxLength: Int): String {
         val value = input.get(key) as? String ?: throw InvalidInput("字段格式错误：$key")
         checkInput(value.length <= maxLength, "字段过长：$key")

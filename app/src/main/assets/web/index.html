@@ -25,6 +25,10 @@
   <main class="workspace">
    <section aria-label="账本" class="screen app screen-ledger mobile-active" id="ledger">
     <header class="v21-header">
+     <button aria-label="切换账本" aria-haspopup="dialog" class="icon-btn book-switch" id="book-switch" type="button">
+      <i aria-hidden="true" class="fa-solid fa-book-open">
+      </i>
+     </button>
      <div class="ledger-title">
       <h1>
        首页账本
@@ -34,6 +38,10 @@
       </div>
      </div>
      <div class="header-actions">
+      <button aria-label="最近改动" aria-haspopup="dialog" class="icon-btn" id="change-log-toggle" type="button">
+       <i aria-hidden="true" class="fa-solid fa-clock-rotate-left">
+       </i>
+      </button>
       <button aria-label="搜索账单" aria-expanded="false" aria-controls="ledger-search-form" class="icon-btn" id="search-toggle" type="button">
        <i aria-hidden="true" class="fa-solid fa-magnifying-glass">
        </i>
@@ -56,6 +64,9 @@
       </i>
      </button>
      <nav aria-label="收支筛选" class="filter">
+      <button data-filter="all">
+       全部
+      </button>
       <button class="active" data-filter="expense">
        支出
       </button>
@@ -155,6 +166,14 @@
       截图智能导入
      </h1>
     </header>
+    <div aria-label="收支方向" class="direction-tabs" id="record-type" role="group">
+     <button data-direction="EXPENSE" type="button">
+      支出
+     </button>
+     <button data-direction="INCOME" type="button">
+      收入
+     </button>
+    </div>
     <p class="subtitle">
      主动选择支付截图，交给 AI 识别后本地记账
     </p>

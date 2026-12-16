@@ -834,3 +834,121 @@ button{-webkit-tap-highlight-color:transparent}
 /* 我的页分组与摇一摇卡片之间留出呼吸间距 */
 #settings .settings-groups{margin-top:12px}
 #settings .settings-group-title{margin-bottom:8px}
+
+/* --------------------------------------------------------------------------
+   9. 账本页：顶部方向切换（弹窗内）、筛选全部、账本切换、最近改动、轮盘选择器
+   -------------------------------------------------------------------------- */
+#ledger>.v21-header{display:flex;align-items:flex-start;gap:4px}
+#ledger .book-switch{
+  flex:none;width:36px;min-width:36px;min-height:38px;margin:4px 0 0;padding:0;
+  display:flex;align-items:center;justify-content:center;
+  border-radius:12px;background:transparent;color:var(--accent);font-size:16px;
+}
+#ledger .book-switch:active{background:var(--well)}
+#ledger .ledger-title{flex:1;min-width:0}
+#ledger .is-searching>.book-switch{visibility:hidden;pointer-events:none}
+.summary .balance-number.negative{color:#C9503C}
+
+#record-type.direction-tabs{
+  display:flex;gap:4px;flex:0 0 auto;
+  margin:0 0 10px;padding:3px;border-radius:12px;background:var(--well);
+}
+#record-type.direction-tabs button{
+  flex:1;min-height:34px;padding:4px 10px;border-radius:9px;
+  background:transparent;color:var(--muted);font-size:13.5px;font-weight:500;
+  transition:background .15s ease,color .15s ease,box-shadow .15s ease;
+}
+#record-type.direction-tabs button.active{
+  background:#fff;color:var(--ink);font-weight:600;
+  box-shadow:0 1px 3px rgba(0,0,0,.10);
+}
+#record-type.direction-tabs button:disabled{opacity:.5}
+.reference-record #record-type.direction-tabs{
+  margin:0 0 11px;background:rgba(255,255,255,.72);
+  border:1px solid rgba(255,255,255,.85);
+  box-shadow:0 1px 2px rgba(18,32,64,.05);
+}
+.reference-record #record-type.direction-tabs button.active{
+  background:var(--accent);color:#fff;box-shadow:none;
+}
+
+/* 账本切换弹层 */
+#sheet .book-row.is-current{background:rgba(0,47,167,.05)}
+#sheet .book-current-tag{font-style:normal;font-size:11px;font-weight:600;color:var(--accent);margin-left:6px}
+.book-new-form{display:flex;gap:8px;margin:12px 0 4px}
+.book-new-form input{
+  flex:1;min-width:0;min-height:44px;padding:8px 12px;border-radius:12px;
+  border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px;
+}
+.book-new-form input:focus{outline:none;border-color:var(--accent)}
+.book-new-form button{flex:none;min-height:44px;padding:0 16px;border-radius:12px;font-size:14px}
+
+/* 最近改动弹层 */
+.change-list{display:flex;flex-direction:column;margin-top:8px}
+.change-row{display:flex;align-items:center;gap:10px;padding:11px 2px;border-bottom:1px solid var(--line)}
+.change-row:last-child{border-bottom:0}
+.change-text{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.change-text b{font-size:13px;font-weight:500;color:var(--ink);line-height:1.45;word-break:break-word}
+.change-text small{font-size:11.5px;color:var(--muted);font-variant-numeric:tabular-nums}
+.change-undo{
+  flex:none;min-height:32px;padding:0 12px;border-radius:10px;
+  background:var(--accent-soft);color:var(--accent);font-size:12px;font-weight:600;
+}
+.change-undo:active{background:rgba(0,47,167,.16)}
+
+/* 月份/日期时间轮盘（参考 costnote picker-view 的居中指示带与上下渐隐） */
+.wheel-picker{
+  position:relative;display:flex;height:210px;margin:6px 0 10px;overflow:hidden;
+  background:var(--surface);border:1px solid var(--line);border-radius:18px;
+  touch-action:pan-y;
+}
+.wheel-col{
+  flex:1 1 0;height:210px;margin:0;padding:84px 0;overflow-y:auto;
+  scroll-snap-type:y mandatory;scrollbar-width:none;-webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+}
+.wheel-col::-webkit-scrollbar{display:none}
+.wheel-item{
+  height:42px;display:flex;align-items:center;justify-content:center;
+  scroll-snap-align:center;white-space:nowrap;
+  font-size:15px;color:var(--hint);font-variant-numeric:tabular-nums;
+}
+.wheel-item.active{color:var(--ink);font-weight:600;font-size:16px}
+.wheel-indicator{
+  position:absolute;left:10px;right:10px;top:50%;height:42px;transform:translateY(-50%);
+  border-top:1px solid var(--line);border-bottom:1px solid var(--line);
+  background:rgba(0,47,167,.045);border-radius:10px;pointer-events:none;
+}
+.wheel-mask{position:absolute;left:0;right:0;pointer-events:none;z-index:2}
+.wheel-mask.top{top:0;height:84px;background:linear-gradient(180deg,#fff 16%,rgba(255,255,255,.86) 55%,rgba(255,255,255,0))}
+.wheel-mask.bottom{bottom:0;height:84px;background:linear-gradient(0deg,#fff 16%,rgba(255,255,255,.86) 55%,rgba(255,255,255,0))}
+
+/* 全局弹窗更紧凑简洁 */
+#sheet .sheet-heading{padding:12px 16px 6px}
+#sheet .sheet-heading h2{font-size:16px;font-weight:600;margin:0}
+#sheet .sheet-heading button{width:32px;height:32px;font-size:20px;line-height:1;color:var(--muted)}
+#sheet #sheet-content{padding:0 16px max(16px,env(safe-area-inset-bottom))}
+#sheet .sheet-copy{font-size:12.5px;line-height:1.55;color:var(--muted);margin:6px 2px}
+#sheet .sheet-row{padding:12px 2px;min-height:52px}
+#sheet .sheet-row b{font-size:14px}
+#sheet .sheet-row small{font-size:11.5px}
+#sheet .sheet-actions{gap:8px;margin-top:12px}
+#sheet .sheet-actions button{min-height:42px;border-radius:12px;font-size:14px}
+#sheet .sheet-actions>.danger{background:#C9503C;color:#fff}
+#manual-panel #manual .manual-date #manual-time{pointer-events:none}
+
+.wheel-units{display:flex;margin:2px 0 -2px;padding:0 6px}
+.wheel-units span{flex:1;text-align:center;font-size:11px;color:var(--muted);letter-spacing:.02em}
+
+#sheet .book-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
+#sheet .book-row:last-of-type{border-bottom:0}
+#sheet .book-select{flex:1;min-width:0;border-bottom:0!important}
+#sheet .book-delete{flex:none;min-height:32px;padding:0 11px;border-radius:9px;background:#FBEAE7;color:#C9503C;font-size:12px;font-weight:600}
+#sheet .book-delete:active{background:#F6DAD4}
+#sheet .pref-default{display:flex;flex-direction:column;gap:9px;margin:2px 2px 10px;padding:0 0 14px;border-bottom:1px solid var(--line)}
+#sheet .pref-default-label{display:flex;flex-direction:column;gap:3px}
+#sheet .pref-default-label b{font-size:14px;font-weight:600;color:var(--ink)}
+#sheet .pref-default-label small{font-size:11.5px;color:var(--muted)}
+#sheet .pref-segment{display:flex;gap:4px;padding:3px;border-radius:12px;background:var(--well)}
+#sheet .pref-segment button{flex:1;min-height:34px;border-radius:9px;background:transparent;color:var(--muted);font-size:13px;font-weight:500}
+#sheet .pref-segment button.active{background:#fff;color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.10)}

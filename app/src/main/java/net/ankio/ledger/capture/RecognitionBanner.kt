@@ -2,6 +2,8 @@ package net.ankio.ledger.capture
 
 import android.content.Context
 import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.Typeface
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
@@ -15,6 +17,7 @@ import android.widget.TextView
 import android.widget.CompoundButton
 import android.widget.FrameLayout
 import net.ankio.ledger.core.Money
+import net.ankio.ledger.core.Direction
 import net.ankio.ledger.core.RecordState
 import net.ankio.ledger.data.LedgerRecord
 import net.ankio.ledger.ledger
@@ -34,6 +37,7 @@ class RecognitionBanner(private val service:Context) {
     private val generation=java.util.concurrent.atomic.AtomicInteger()
     private var nativeDelivery=false
     private var cardView:LinearLayout?=null
+    private var directionSetter:((String)->String?)?=null
     @Volatile private var lastWindowType=0
     @Volatile private var lastFailure=""
     @Volatile private var delivery="not_shown"
@@ -160,7 +164,51 @@ class RecognitionBanner(private val service:Context) {
         val actions=LinearLayout(service).apply {orientation=LinearLayout.VERTICAL}
         val name=record.accountUid?.let {uid ->service.ledger.store.accounts().firstOrNull {it.uid==uid}?.name}?:"未关联账户"
         fun current()=generation.get()==token && cardView===card && view?.isAttachedToWindow==true
-        card.addView(colors.text((if(record.bill.direction==net.ankio.ledger.core.Direction.EXPENSE) "− ¥ " else "+ ¥ ")+Money.display(record.bill.amountCents?:0),30,true).apply { gravity=Gravity.CENTER; setTextColor(colors.ink); includeFontPadding=true;tag="result-amount";minimumHeight=colors.dp(40) },LinearLayout.LayoutParams(-1,-2))
+        var activeDirection=record.bill.direction?.name?:"EXPENSE"
+        val directionRow=LinearLayout(service).apply { orientation=LinearLayout.HORIZONTAL;setPadding(0,colors.dp(2),0,colors.dp(4)) }
+        lateinit var expenseChip:TextView
+        lateinit var incomeChip:TextView
+        fun styleDirectionChips(){
+            listOf("EXPENSE" to expenseChip,"INCOME" to incomeChip).forEach { (value,chip) ->
+                val on=value==activeDirection
+                chip.background=colors.background(if(on)colors.primary else (if(colors.dark)0xff2c3632.toInt() else 0xfff2f6f7.toInt()),12)
+                chip.setTextColor(if(on)Color.WHITE else colors.ink)
+                chip.setTypeface(chip.typeface,if(on)Typeface.BOLD else Typeface.NORMAL)
+                chip.contentDescription=(if(value=="EXPENSE")"支出" else "收入")+(if(on)"，已选中" else "")
+            }
+        }
+        fun directionChip(label:String,value:String)=TextView(service).apply {
+            text=label;textSize=13f;gravity=Gravity.CENTER;includeFontPadding=false;minHeight=colors.dp(34)
+            isClickable=true;isFocusable=true;setPadding(colors.dp(4),colors.dp(6),colors.dp(4),colors.dp(6))
+            layoutParams=LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f).apply { if(value=="EXPENSE")rightMargin=colors.dp(6) }
+            setOnClickListener {
+                if(!current()||activeDirection==value)return@setOnClickListener
+                val problem=directionSetter?.invoke(value)
+                val err=cardView?.findViewWithTag<TextView>("result-error")
+                if(problem!=null){err?.apply {text=problem;visibility=View.VISIBLE}} else {err?.visibility=View.GONE;service.ledger.changed()}
+            }
+        }
+        expenseChip=directionChip("支出","EXPENSE")
+        incomeChip=directionChip("收入","INCOME")
+        directionRow.addView(expenseChip,expenseChip.layoutParams)
+        directionRow.addView(incomeChip,incomeChip.layoutParams)
+        styleDirectionChips()
+        card.addView(directionRow,LinearLayout.LayoutParams(-1,LinearLayout.LayoutParams.WRAP_CONTENT))
+        directionSetter={ next ->
+            val fresh=currentResult(record.id,record.uid)
+            if(fresh==null) "此账单提示已结束，请重新打开账单" else {
+                val defaultCategory=ResultCategoryCatalog.list(service,next).firstOrNull()?.first ?: if(next=="INCOME")"其他收入" else "其他"
+                runCatching {
+                    val updated=service.ledger.store.setRecordDirection(fresh.id,fresh.uid,Direction.valueOf(next),defaultCategory)
+                    activeDirection=next;styleDirectionChips()
+                    cardView?.findViewWithTag<TextView>("result-amount")?.apply { text=(if(next=="EXPENSE")"− ¥ " else "+ ¥ ")+Money.display(updated.bill.amountCents?:0) }
+                    cardView?.findViewWithTag<TextView>("result-merchant-text")?.apply { text="${updated.bill.merchant} ($defaultCategory)";contentDescription="${updated.bill.merchant}，$defaultCategory" }
+                    cardView?.findViewWithTag<TextView>("result-category")?.apply { text="分类：$defaultCategory";contentDescription="记账分类，$defaultCategory，点击修改" }
+                    null
+                }.getOrElse { "更改失败，请重试" }
+            }
+        }
+        card.addView(colors.text((if(record.bill.direction==Direction.EXPENSE) "− ¥ " else "+ ¥ ")+Money.display(record.bill.amountCents?:0),30,true).apply { gravity=Gravity.CENTER; setTextColor(colors.ink); includeFontPadding=true;tag="result-amount";minimumHeight=colors.dp(40) },LinearLayout.LayoutParams(-1,-2))
         val merchant=LinearLayout(service).apply { gravity=Gravity.CENTER; setPadding(colors.dp(8),0,colors.dp(8),0);tag="result-merchant" }
         val merchantIcon=android.widget.ImageView(service).apply {setImageDrawable(colors.pictogram("merchant"));scaleType=android.widget.ImageView.ScaleType.FIT_CENTER;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
         merchant.addView(merchantIcon,LinearLayout.LayoutParams(colors.dp(24),colors.dp(24)))
@@ -191,7 +239,7 @@ class RecognitionBanner(private val service:Context) {
             compoundDrawablePadding=colors.dp(6);tag="result-category"
             contentDescription="记账分类，${record.bill.category}，点击修改"
             setTextColor(colors.ink);background=android.graphics.drawable.InsetDrawable(colors.background(if(colors.dark)0xff2c3632.toInt() else 0xfff2f6f7.toInt(),16),0,colors.dp(4),0,colors.dp(4));setPadding(colors.dp(8),0,colors.dp(8),0)
-            setOnClickListener {if(current()) {if(accountPanel.showing)accountPanel.close();if(categoryPanel.showing)categoryPanel.close() else showCategoryPanel(record.id,record.uid,record.bill.direction?.name?:"EXPENSE")}}
+            setOnClickListener {if(current()) {if(accountPanel.showing)accountPanel.close();if(categoryPanel.showing)categoryPanel.close() else showCategoryPanel(record.id,record.uid)}}
         }
         actions.addView(categoryButton,LinearLayout.LayoutParams(-1,colors.dp(48)))
         val error=colors.text("",14).apply {tag="result-error";setTextColor(colors.error);visibility=View.GONE;accessibilityLiveRegion=View.ACCESSIBILITY_LIVE_REGION_POLITE}
@@ -245,12 +293,13 @@ class RecognitionBanner(private val service:Context) {
         return opened
     }
     /** Main-thread only: category selection keeps the successful result's identity and expiry. */
-    fun showCategoryPanel(id:Long,uid:String,direction:String):Boolean {
+    fun showCategoryPanel(id:Long,uid:String):Boolean {
         if(Looper.myLooper()!=Looper.getMainLooper())return false
         val record=currentResult(id,uid)?:return false
         if(accountPanel.showing)accountPanel.close(false)
         if(categoryPanel.showing)return false
         val token=generation.get()
+        val direction=record.bill.direction?.name?:"EXPENSE"
         val merchant=record.bill.merchant
         val opened=categoryPanel.show(cardView?:return false,direction,record.bill.category,choose={category ->
             if(generation.get()!=token || currentResult(id,uid)==null)"此账单提示已结束，请重新打开账单"
@@ -265,7 +314,7 @@ class RecognitionBanner(private val service:Context) {
             }
         },closed={
             if(generation.get()==token)scheduleResultExpiry(token)
-        })
+        },onDirection={ next -> directionSetter?.invoke(next) })
         if(opened) {
             hide?.let(handler::removeCallbacks);hide=null
             resultDeadline=Long.MAX_VALUE
@@ -326,7 +375,7 @@ class RecognitionBanner(private val service:Context) {
         "权限" in message -> "权限不足，请检查设置"
         else -> message.replace("\n"," ").take(19)+"…"
     }
-    private fun clearOverlay() { hide?.let(handler::removeCallbacks);hide=null;accountPanel.close(false);categoryPanel.close(false);view?.let { it.animate().cancel();try { windows.removeViewImmediate(it) } catch(_:Exception) {} };view=null;cardView=null }
+    private fun clearOverlay() { hide?.let(handler::removeCallbacks);hide=null;directionSetter=null;accountPanel.close(false);categoryPanel.close(false);view?.let { it.animate().cancel();try { windows.removeViewImmediate(it) } catch(_:Exception) {} };view=null;cardView=null }
     fun removeNow() { generation.incrementAndGet();clearOverlay();live.cancel();nativeDelivery=false;resultIdentity=null;resultDeadline=0 }
     fun close() { val token=generation.incrementAndGet();handler.post { if(generation.get()==token)removeNow() } }
 }

@@ -238,7 +238,7 @@ const AccountExperience=(()=>{
    <footer class="account-detail-footer"><button class="reference-primary" id="account-add-expense">${icon('pen')} 为此账户记一笔支出</button></footer>`;
   $('account-back').onclick=()=>go('assets');$('account-overflow').onclick=overflow;$('account-calibrate').onclick=()=>edit(a.id);
   $('account-add-bill').onclick=$('account-add-expense').onclick=()=>{beginManual();RecordExperience.setManualAccount(a.uid);};
-  $('account-month').onclick=()=>{showSheet('选择账户月份',`<input id="account-month-picker" class="month-input" type="month" min="2000-01" max="2100-12" value="${detail.month}"/><div class="sheet-actions"><button onclick="closeSheet()">取消</button><button id="account-month-apply" class="primary">确定</button></div>`);$('sheet').classList.add('native-picker-sheet');$('account-month-apply').onclick=()=>{const v=$('account-month-picker').value;if(!$('account-month-picker').checkValidity()||!v)return;detail.month=v;detail.offset=0;renderDetail();closeSheet();remember()}};
+  $('account-month').onclick=()=>openMonthWheel(detail.month,v=>{detail.month=v;detail.offset=0;renderDetail();remember()});
   $('account-detail').querySelectorAll('[data-account-filter]').forEach(b=>b.onclick=()=>{detail.filter=b.dataset.accountFilter;detail.offset=0;renderDetail();remember()});
   $('account-detail').querySelectorAll('[data-account-record]').forEach(b=>b.onclick=()=>openRecord(Number(b.dataset.accountRecord)));
   $('account-detail').querySelectorAll('[data-transfer-uid]').forEach(b=>b.onclick=()=>transfer(b.dataset.transferUid));

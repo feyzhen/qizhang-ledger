@@ -22,16 +22,17 @@ internal class ResultCategoryPanel(private val context:Context) {
     private var activeMain=""
     private var activeSub=""
     private var choose:((String)->String?)?=null
+    private var onDirection:((String)->String?)?=null
     val showing get()=menu!=null
     fun contains(view:View)=root===view
 
-    fun show(bar:LinearLayout,direction:String,current:String,choose:(String)->String?,closed:()->Unit):Boolean {
+    fun show(bar:LinearLayout,direction:String,current:String,choose:(String)->String?,closed:()->Unit,onDirection:((String)->String?)?=null):Boolean {
         close(false)
         val colors=ResultColors(context)
         val target=bar.findViewWithTag<LinearLayout>("category-menu-host")?:return false
         val list=ResultCategoryCatalog.list(context,direction)
         if(list.isEmpty())return false
-        this.direction=direction;this.choose=choose
+        this.direction=direction;this.choose=choose;this.onDirection=onDirection
         val parsed=split(current)
         this.activeMain=if(list.any {it.first==parsed.first})parsed.first else list.first().first
         this.activeSub=if(parsed.first==activeMain)parsed.second else ""
@@ -61,7 +62,7 @@ internal class ResultCategoryPanel(private val context:Context) {
             android.transition.TransitionManager.beginDelayedTransition(it,android.transition.AutoTransition().apply {duration=200})
         }
         menu?.let {(it.parent as? android.view.ViewGroup)?.removeView(it)}
-        menu=null;root=null;box=null;choose=null
+        menu=null;root=null;box=null;choose=null;onDirection=null
         if(notify)callback?.invoke()
     }
 
@@ -83,6 +84,16 @@ internal class ResultCategoryPanel(private val context:Context) {
         val active=list.firstOrNull {it.first==activeMain}?:list.first()
         activeMain=active.first
         content.removeAllViews()
+        val switchDirection=onDirection
+        if(switchDirection!=null) addGrid(content,colors,listOf("支出","收入"),columns=2,selected={ (it=="支出")==(direction!="INCOME") }) { label ->
+            val next=if(label=="支出")"EXPENSE" else "INCOME"
+            if(next==direction)return@addGrid
+            val problem=switchDirection.invoke(next)
+            if(problem!=null){report(problem);return@addGrid}
+            direction=next;activeSub=""
+            activeMain=ResultCategoryCatalog.list(context,direction).firstOrNull()?.first.orEmpty()
+            rebuild()
+        }
         addGrid(content,colors,list.map {it.first},columns=4,selected={it==activeMain}) {name ->
             if(name==activeMain && activeSub.isEmpty()) {close();return@addGrid}
             val previousMain=activeMain

@@ -3,6 +3,8 @@ package net.ankio.ledger.data
 import android.content.ContentValues
 import net.ankio.ledger.ocr.MerchantIconEncoding
 import net.ankio.ledger.ocr.IconLocalization
+import org.json.JSONArray
+import org.json.JSONObject
 import android.graphics.BitmapFactory
 import android.content.Context
 import android.database.Cursor
@@ -42,6 +44,7 @@ data class DeletedRecord(val id:Long,val expiresAt:Long)
 class LedgerStore(context: Context, private val name: String = "ledger.db", private val screenshots: ScreenshotStore = ScreenshotStore.get(context)) : SQLiteOpenHelper(context, name, null, 15) {
     internal val reimbursementContext: Context = context.applicationContext
     internal val reimbursementDirectory = java.io.File(context.filesDir, "reimbursement-originals/" + UUID.nameUUIDFromBytes(name.toByteArray()).toString())
+    private val changes = ChangeLog(context, name)
     private fun imageOwner(id: Long) = "ledger:$name:$id"
     private fun historyOwner(id: Long, sequence: Int) = if (sequence == 1) imageOwner(id) else "ledger:$name:$id:history:$sequence"
     override fun onOpen(db:SQLiteDatabase) {
@@ -585,7 +588,7 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
         .toMap().also { drafts -> drafts.keys.forEach(::delete) }
 
     @Synchronized
-    fun saveEdited(record: LedgerRecord, selectedAccountUid:String?=null, accountSelectionSpecified:Boolean=false): LedgerRecord {
+    fun saveEdited(record: LedgerRecord, selectedAccountUid:String?=null, accountSelectionSpecified:Boolean=false, log:Boolean=true): LedgerRecord {
         BillTags.validate(record.tags)
         require(BillTags.LEGACY_REIMBURSEMENT !in record.tags) { "请使用是否报销属性，不要创建报销标签" }
         val amount = record.bill.amountCents
@@ -608,6 +611,7 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
             state = RecordState.POSTED, reason = provenance, duplicateId = null)
         val db = writableDatabase
         db.beginTransaction()
+        val savedId: Long
         try {
             val previousKey = if (record.id == 0L) null else iconKey(db, record.id)
             val id = if (record.id == 0L) db.insertOrThrow("records", null, values(posted)) else {
@@ -624,8 +628,18 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
             pruneIcon(db, previousKey)
             ReimbursementStore.validateStoredRelationships(db)
             db.setTransactionSuccessful()
-            return requireNotNull(get(id))
+            savedId = id
         } finally { db.endTransaction() }
+        val saved = requireNotNull(get(savedId))
+        if (log) {
+            if (previous == null) {
+                logChange("新增账单", changeSummary("新增账单", saved),
+                    JSONObject().put("type", "create").put("recordId", saved.id).put("uid", saved.uid))
+            } else {
+                logChange("修改账单", changeSummary("修改账单", saved), changeUndoEdit(previous))
+            }
+        }
+        return saved
     }
 
     /** Tag changes preserve category, financial fields and any other bill tags. */
@@ -646,7 +660,9 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
         require(record.uid==uid && record.state==RecordState.POSTED) { "账单已变更，请重新打开" }
         check(writableDatabase.update("records",ContentValues().apply { put("requires_reimbursement",if(enabled)1 else 0) },
             "id=? AND uid=? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=records.id)",arrayOf(id.toString(),uid))==1)
-        return requireNotNull(get(id))
+        val updated=requireNotNull(get(id))
+        logChange("修改报销标记",(if(enabled)"标记为待报销" else "取消待报销")+"：${updated.bill.merchant}",changeUndoEdit(record))
+        return updated
     }
 
     /** Category-only edit from the recognition overlay; keeps amounts, tags, account and provenance. */
@@ -656,7 +672,127 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
         require(record.uid==uid && record.state==RecordState.POSTED) { "账单已变更，请重新打开" }
         check(writableDatabase.update("records",ContentValues().apply { put("category",clean) },
             "id=? AND uid=? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=records.id)",arrayOf(id.toString(),uid))==1) { "账单已变更，请重新打开" }
-        return requireNotNull(get(id))
+        val updated=requireNotNull(get(id))
+        logChange("修改分类","修改分类：${record.bill.category} → $clean",changeUndoEdit(record))
+        return updated
+    }
+
+    /** Changes income/expense direction and resets category to a valid one for the new direction. */
+    @Synchronized fun setRecordDirection(id:Long,uid:String,direction:Direction,category:String):LedgerRecord {
+        val clean=category.trim().take(64).ifEmpty { "其他" }
+        val record=requireNotNull(get(id)) { "账单已不存在" }
+        require(record.uid==uid && record.state==RecordState.POSTED) { "账单已变更，请重新打开" }
+        require(record.bill.refund==null) { "退款账单不能更改收支方向" }
+        val db=writableDatabase;db.beginTransaction()
+        try {
+            check(db.update("records",ContentValues().apply { put("direction",direction.name);put("category",clean) },
+                "id=? AND uid=? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=records.id)",arrayOf(id.toString(),uid))==1) { "账单已变更，请重新打开" }
+            AccountPostings.synchronize(db,id)
+            ReimbursementStore.validateStoredRelationships(db)
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        val updated=requireNotNull(get(id))
+        logChange("修改收支方向","修改收支方向：${if(direction==Direction.INCOME)"收入" else "支出"} · $clean",changeUndoEdit(record))
+        return updated
+    }
+
+    fun changeLogEntries(): List<ChangeLog.Entry> = changes.list()
+
+    private fun changeSnapshot(r: LedgerRecord): JSONObject = JSONObject().apply {
+        put("id", r.id); put("uid", r.uid)
+        put("amount", r.bill.amountCents ?: JSONObject.NULL)
+        put("direction", r.bill.direction?.name ?: JSONObject.NULL)
+        put("merchant", r.bill.merchant); put("category", r.bill.category)
+        put("occurredAt", r.bill.occurredAt)
+        put("transactionId", r.bill.transactionId ?: JSONObject.NULL)
+        put("reliable", r.bill.reliable); put("timeExplicit", r.bill.timeExplicit)
+        put("note", r.note); put("tags", BillTags.encode(r.tags))
+        put("requiresReimbursement", r.requiresReimbursement)
+        put("accountUid", r.accountUid ?: JSONObject.NULL)
+        put("source", r.capture.source.name); put("origin", r.capture.origin)
+        put("rawText", r.capture.text); put("receivedAt", r.capture.receivedAt)
+        put("state", r.state.name); put("reason", r.reason)
+    }
+
+    private fun changeRecord(o: JSONObject): LedgerRecord = LedgerRecord(
+        id = o.optLong("id", 0L), uid = o.optString("uid"),
+        capture = Capture(Source.valueOf(o.optString("source", "MANUAL")), o.optString("origin", "manual"), o.optString("rawText", ""), o.optLong("receivedAt", System.currentTimeMillis())),
+        bill = ParsedBill(
+            if (o.isNull("amount")) null else o.optLong("amount"),
+            if (o.isNull("direction")) null else Direction.valueOf(o.optString("direction")),
+            o.optString("merchant", "未填写商户"), o.optString("category", "其他"), o.optLong("occurredAt", System.currentTimeMillis()),
+            if (o.isNull("transactionId")) null else o.optString("transactionId"), o.optBoolean("reliable", true), "",
+            o.optBoolean("timeExplicit", true), null),
+        state = runCatching { RecordState.valueOf(o.optString("state", "POSTED")) }.getOrDefault(RecordState.POSTED),
+        reason = o.optString("reason", ""), duplicateId = null,
+        note = o.optString("note", ""),
+        tags = runCatching { BillTags.decode(o.optString("tags", "[]")) }.getOrDefault(emptyList()),
+        requiresReimbursement = o.optBoolean("requiresReimbursement", false),
+        accountUid = if (o.isNull("accountUid")) null else o.optString("accountUid")
+    )
+
+    private fun changeSummary(action: String, r: LedgerRecord): String {
+        val direction = when (r.bill.direction) { Direction.INCOME -> "收入"; Direction.EXPENSE -> "支出"; null -> "未分类" }
+        val amount = r.bill.amountCents?.let { Money.display(it) } ?: "0"
+        val extras = listOfNotNull(r.bill.category.takeIf { it.isNotBlank() }, r.bill.merchant.takeIf { it.isNotBlank() && it != "未填写商户" && it != "未命名商户" }).joinToString(" · ")
+        return "$action：$direction ¥$amount" + (if (extras.isNotEmpty()) " · $extras" else "")
+    }
+
+    private fun changeUndoEdit(record: LedgerRecord): JSONObject =
+        JSONObject().put("type", "edit").put("recordId", record.id).put("uid", record.uid).put("before", changeSnapshot(record))
+
+    private fun logChange(kind: String, summary: String, undo: JSONObject) {
+        runCatching { changes.add(kind, summary, undo) }
+    }
+
+    /** Undoes one logged change only; other log entries remain available on their own. */
+    @Synchronized fun undoChange(entryId: Long): Boolean {
+        val entry = changes.find(entryId) ?: throw IllegalArgumentException("该改动记录已不存在")
+        val undo = entry.undo
+        when (undo.optString("type")) {
+            "create" -> {
+                val id = undo.getLong("recordId")
+                require(get(id) != null) { "账单已不存在，无法撤销" }
+                delete(id)
+                changes.remove(entryId)
+                return true
+            }
+            "edit" -> {
+                val id = undo.getLong("recordId")
+                val before = changeRecord(undo.getJSONObject("before"))
+                val current = get(id) ?: throw IllegalArgumentException("账单已不存在，无法撤销")
+                val restored = current.copy(
+                    bill = current.bill.copy(
+                        amountCents = before.bill.amountCents, direction = before.bill.direction,
+                        merchant = before.bill.merchant, category = before.bill.category,
+                        occurredAt = before.bill.occurredAt, transactionId = before.bill.transactionId,
+                        reliable = before.bill.reliable, timeExplicit = before.bill.timeExplicit
+                    ),
+                    note = before.note, tags = before.tags, requiresReimbursement = before.requiresReimbursement
+                )
+                saveEdited(restored, selectedAccountUid = before.accountUid, accountSelectionSpecified = true, log = false)
+                changes.remove(entryId)
+                return true
+            }
+            "delete" -> {
+                val record = changeRecord(undo.getJSONObject("record"))
+                val exists = readableDatabase.rawQuery("SELECT 1 FROM records WHERE id=?", arrayOf(record.id.toString())).use { it.moveToFirst() }
+                if (exists) {
+                    val db = writableDatabase; db.beginTransaction()
+                    try {
+                        val restored = db.delete("record_deletions", "record_id=?", arrayOf(record.id.toString())) == 1
+                        if (restored) { AccountPostings.synchronize(db, record.id); markDeletedMedia(record.id, "HISTORY") }
+                        db.setTransactionSuccessful()
+                    } finally { db.endTransaction() }
+                } else {
+                    val copy = record.copy(id = 0, state = RecordState.POSTED, duplicateId = null)
+                    require(mergeRestored(listOf(copy), emptyList(), emptyList(), emptyList()) == 1) { "账单恢复失败" }
+                }
+                changes.remove(entryId)
+                return true
+            }
+            else -> throw IllegalArgumentException("不支持的撤销操作")
+        }
     }
 
     fun get(id: Long): LedgerRecord? = readableDatabase.query("records", null, "id = ? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=records.id)",
@@ -1140,17 +1276,20 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
 
     /** The deletion deadline is durable: process death cannot resurrect a removed bill. */
     @Synchronized fun softDelete(id:Long,now:Long=System.currentTimeMillis()):Boolean {
-        if(get(id)==null)return false
+        val record=get(id)?:return false
         val db=writableDatabase;db.beginTransaction()
+        val deleted:Boolean
         try {
-        return synchronized(screenshots) {
-            val deleted=writableDatabase.insertWithOnConflict("record_deletions",null,ContentValues().apply {
-                put("record_id",id);put("expires_at",now+UNDO_WINDOW_MS)
-            },SQLiteDatabase.CONFLICT_IGNORE)!=-1L
-            if(deleted) { AccountPostings.synchronize(db,id);markDeletedMedia(id,"UNDO") }
-            db.setTransactionSuccessful();deleted
-        }
+            deleted=synchronized(screenshots) {
+                val inserted=writableDatabase.insertWithOnConflict("record_deletions",null,ContentValues().apply {
+                    put("record_id",id);put("expires_at",now+UNDO_WINDOW_MS)
+                },SQLiteDatabase.CONFLICT_IGNORE)!=-1L
+                if(inserted) { AccountPostings.synchronize(db,id);markDeletedMedia(id,"UNDO") }
+                db.setTransactionSuccessful();inserted
+            }
         } finally { db.endTransaction() }
+        if(deleted)logChange("删除账单",changeSummary("删除账单",record),JSONObject().put("type","delete").put("record",changeSnapshot(record)))
+        return deleted
     }
 
     private fun markDeletedMedia(id:Long,state:String) {
@@ -1231,12 +1370,16 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
     @Synchronized fun setChannelDefaultAccount(channel:String,uid:String?)=AccountPostings.setChannelDefault(writableDatabase,channel,uid)
     @Synchronized fun setRecordAccount(id:Long,uid:String,accountUid:String?):LedgerRecord {
         val db=writableDatabase;db.beginTransaction()
+        val previous: LedgerRecord
         try {
-            val current=requireNotNull(get(id)) { "账单已不存在" }
-            require(current.uid==uid && current.state==RecordState.POSTED) { "账单已变更，请重新打开" }
+            previous=requireNotNull(get(id)) { "账单已不存在" }
+            require(previous.uid==uid && previous.state==RecordState.POSTED) { "账单已变更，请重新打开" }
             AccountPostings.select(db,id,accountUid)
-            db.setTransactionSuccessful();return requireNotNull(get(id))
+            db.setTransactionSuccessful()
         } finally { db.endTransaction() }
+        val updated=requireNotNull(get(id))
+        logChange("更换账户","更换账户：${updated.bill.merchant}",changeUndoEdit(previous))
+        return updated
     }
 
     fun customCategories(): List<CustomCategory> = readableDatabase.query("custom_categories", null,
