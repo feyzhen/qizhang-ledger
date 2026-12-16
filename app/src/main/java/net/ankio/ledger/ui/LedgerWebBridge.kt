@@ -821,7 +821,7 @@ class LedgerWebBridge(private val activity: MainActivity) {
     fun changeLog(): String = try {
         val items = JSONArray()
         app.store.changeLogEntries().forEach { entry ->
-            items.put(JSONObject().put("id", entry.id).put("at", entry.at).put("kind", entry.kind).put("summary", entry.summary))
+            items.put(JSONObject().put("id", entry.id).put("at", entry.at).put("kind", entry.kind).put("type", entry.undo.optString("type")).put("summary", entry.summary))
         }
         JSONObject().put("ok", true).put("items", items).toString()
     } catch (error: Exception) { failure(error.message ?: "改动记录读取失败").toString() }

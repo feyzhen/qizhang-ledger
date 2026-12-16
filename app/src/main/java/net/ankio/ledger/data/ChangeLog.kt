@@ -32,6 +32,17 @@ class ChangeLog(context: Context, storeName: String) {
         prefs.edit().putString(key, encode(items)).apply()
     }
 
+    @Synchronized fun prune(predicate: (Entry) -> Boolean): List<Entry> {
+        val all = list()
+        val kept = all.filter(predicate)
+        if (kept.size != all.size) prefs.edit().putString(key, encode(kept)).apply()
+        return kept
+    }
+
+    @Synchronized fun clear() {
+        prefs.edit().remove(key).apply()
+    }
+
     private fun encode(items: List<Entry>): String {
         val array = JSONArray()
         items.forEach { entry ->
