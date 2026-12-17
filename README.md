@@ -20,6 +20,22 @@
 - **问题诊断**：导出 `柒账-yyyyMMdd-HHmmss.zip` 诊断包，包含自动问题分析、权限与通道状态、限时事件日志与应用错误记录，便于定位故障。
 - **隐私**：不申请网络权限、不联网、无统计与埋点；仅在用户主动开启时使用无障碍与相册/文件能力。
 
+## 界面预览
+
+以下图片使用演示数据，展示应用的主要界面（部分截图可能来自较早版本，以当前版本为准）。
+
+<p align="center">
+  <img src="docs/screenshots/01-overview.png" width="180" alt="柒账总览">
+  <img src="docs/screenshots/02-auto-record.png" width="180" alt="自动记账">
+  <img src="docs/screenshots/03-statistics.png" width="180" alt="统计分析">
+</p>
+<p align="center">
+  <img src="docs/screenshots/04-assets.png" width="180" alt="资产管理">
+  <img src="docs/screenshots/05-privacy.png" width="180" alt="隐私与设置">
+</p>
+
+<p align="center"><a href="docs/SCREENSHOTS.md">查看完整界面画廊 →</a></p>
+
 ## 下载安装
 
 从 [Releases 页面](https://github.com/qiqi2333333/qizhang-ledger/releases) 下载最新版本的 APK：
