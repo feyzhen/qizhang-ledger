@@ -56,11 +56,20 @@
 3f840287ef7d8059f38cb8d280280621d0836ec22edf9921f06be1420f114edb  qizhang-0.5.115-v1-release-x86_64.apk
 ```
 
+## 交流群
+
+欢迎加入 QQ 讨论群 **柒账-qizhang**（群号：`1036082014`），用于交流使用心得与反馈问题。
+
+<p align="center"><img src="docs/community/qq-group-qr.jpg" width="220" alt="柒账 QQ 讨论群二维码"></p>
+
+> 二维码失效时，可在 QQ 中直接搜索群号 `1036082014` 加入。
+
 ## 目录结构
 
 ```
 app/                  Android 应用模块（Kotlin + WebView 界面资源）
 core/                 核心逻辑模块（隐私过滤、权限指引等）
+docs/                 界面预览画廊与 QQ 交流群二维码
 gradle/               Gradle Wrapper 配置
 scripts/              构建输入准备脚本（OCR SDK 源码、V6 模型与资源）
 third_party/          OCR 运行时许可证与上游锁定配置
