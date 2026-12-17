@@ -58,7 +58,7 @@
 
 ## 交流群
 
-欢迎加入 QQ 讨论群 **柒账-qizhang**（群号：`1036082014`），用于交流使用心得与反馈问题。
+欢迎加入 QQ 讨论群 **柒账qizhang-交流群**（群号：`1036082014`），用于交流使用心得与反馈问题。
 
 <p align="center"><img src="docs/community/qq-group-qr.jpg" width="220" alt="柒账 QQ 讨论群二维码"></p>
 
