@@ -835,7 +835,7 @@ class LedgerWebBridge(private val activity: MainActivity) {
 
     @JavascriptInterface
     fun setTheme(mode: String) {
-        if (mode in setOf("system", "light", "dark")) onMain { activity.applyTheme(mode) }
+        if (mode in setOf("system", "light", "dark")) onMain { activity.applyTheme(mode, syncToWeb = false) }
     }
 
     @JavascriptInterface

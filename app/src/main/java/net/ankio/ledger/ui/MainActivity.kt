@@ -1,5 +1,6 @@
 package net.ankio.ledger.ui
 
+import android.app.UiModeManager
 import android.app.Activity
 import android.content.Context
 import android.content.res.Configuration
@@ -162,6 +163,7 @@ class MainActivity : Activity() {
                 }
                 override fun onPageFinished(view: WebView?, url: String?) {
                     ready = true
+                    syncSystemDarkToWeb(systemIsDark())
                     dispatch("fontScale", resources.configuration.fontScale.toString())
                     savedPageState?.let { state -> dispatch("restoreState", state) }
                     savedPageState = null
@@ -250,8 +252,9 @@ class MainActivity : Activity() {
         }
     }
 
-    internal fun applyTheme(mode: String) {
-        val dark = mode == "dark" || (mode == "system" && resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+    internal fun applyTheme(mode: String, config: Configuration = resources.configuration, syncToWeb: Boolean = true) {
+        val systemDark = systemIsDark(config)
+        val dark = mode == "dark" || (mode == "system" && systemDark)
         val background = if (dark) Color.rgb(14, 18, 25) else Color.rgb(248, 250, 252)
         if (::pageHost.isInitialized) pageHost.setBackgroundColor(background)
         if (::webView.isInitialized) webView.setBackgroundColor(background)
@@ -260,6 +263,21 @@ class MainActivity : Activity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val flags = if (dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
             window.insetsController?.setSystemBarsAppearance(flags, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        }
+        if (syncToWeb) syncSystemDarkToWeb(systemDark)
+    }
+
+    /** Explicit YES/NO from UiModeManager is authoritative even when resources.configuration lags after resume. */
+    private fun systemIsDark(config: Configuration = resources.configuration): Boolean {
+        val explicit = runCatching { getSystemService(UiModeManager::class.java)?.nightMode }.getOrNull()
+        if (explicit == UiModeManager.MODE_NIGHT_YES) return true
+        if (explicit == UiModeManager.MODE_NIGHT_NO) return false
+        return config.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+    }
+
+    private fun syncSystemDarkToWeb(dark: Boolean) {
+        if (::webView.isInitialized && ready) {
+            webView.evaluateJavascript("window.LedgerUI&&window.LedgerUI.setSystemDark($dark)", null)
         }
     }
 
@@ -314,6 +332,11 @@ class MainActivity : Activity() {
             else { ledger.channels.set(channel, false); ledger.changed(); message("尚未获得授权，功能未开启") }
         }
         if (::webView.isInitialized) { webView.onResume(); refresh();permissionSetup.resume();resumeCaptureRepair() }
+        applyTheme(getSharedPreferences("qizhang.ui", MODE_PRIVATE).getString("theme", "system") ?: "system")
+    }
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyTheme(getSharedPreferences("qizhang.ui", MODE_PRIVATE).getString("theme", "system") ?: "system", newConfig)
     }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent);setIntent(intent)
