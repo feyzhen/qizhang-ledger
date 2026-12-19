@@ -22,7 +22,7 @@ internal class EmbeddedModelPage(
 ) {
     private val host=activity.pageHost
     private val stage=FrameLayout(activity)
-    private val surface=View(activity).apply { background=GradientDrawable().apply { setColor(Color.WHITE) } }
+    private val surface=View(activity).apply { background=GradientDrawable().apply { setColor(MintDialog.surfaceColor(activity)) } }
     private val oldInputMode=activity.window.attributes.softInputMode
     private val oldAccessibility=activity.webView.importantForAccessibility
     private var animator:ValueAnimator?=null

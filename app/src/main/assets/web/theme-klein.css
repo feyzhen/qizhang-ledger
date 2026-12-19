@@ -1112,7 +1112,6 @@ button{-webkit-tap-highlight-color:transparent}
 :root[data-theme="dark"] .change-row,
 :root[data-theme="dark"] .change-undo,
 :root[data-theme="dark"] .wheel-picker,
-:root[data-theme="dark"] .date-line,
 :root[data-theme="dark"] .swipe-row,
 :root[data-theme="dark"] .swipe-row>.entry,
 :root[data-theme="dark"] .recurring-row,
@@ -1443,6 +1442,8 @@ button{-webkit-tap-highlight-color:transparent}
 .recurring-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;background:var(--well);border:1px solid var(--line)}
 .recurring-row.is-paused{opacity:.62}
 .recurring-icon{flex:none;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:14px}
+.recurring-row>.account-app-symbol{flex:0 0 38px;width:38px;height:38px;font-size:24px}
+.recurring-row>.account-app-symbol img{width:38px;height:38px;border-radius:11px}
 .recurring-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .recurring-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
 .recurring-head b{font-size:13.5px;color:var(--ink)}
@@ -1451,10 +1452,18 @@ button{-webkit-tap-highlight-color:transparent}
 .recurring-body>small{font-size:11px;color:var(--hint)}
 .recurring-actions{display:flex;align-items:center;gap:5px;flex:none}
 .recurring-actions button{min-height:30px;padding:0 7px;border-radius:9px;font-size:11px;font-weight:600}
-.recurring-switch{width:42px!important;height:24px;border-radius:12px!important;background:var(--accent);position:relative}
-.recurring-switch:after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.recurring-switch{
+  flex:none;display:inline-block;box-sizing:border-box;position:relative;
+  width:42px!important;min-width:42px!important;height:24px!important;min-height:24px!important;
+  padding:0!important;border:0;border-radius:12px!important;background:var(--accent);
+}
+.recurring-switch:after{
+  content:"";position:absolute;left:auto!important;right:3px!important;top:3px!important;
+  width:18px!important;height:18px!important;border-radius:50%;background:#fff;
+  box-shadow:0 1px 3px rgba(0,0,0,.25);transform:none!important;
+}
 .recurring-switch.off{background:#c6cbd4}
-.recurring-switch.off:after{right:auto;left:3px}
+.recurring-switch.off:after{left:3px!important;right:auto!important}
 .recurring-edit{background:var(--surface);color:var(--accent);border:1px solid var(--line)}
 .recurring-remove{background:#FBEAE7;color:#C9503C}
 .recurring-add{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;border-radius:14px;background:var(--accent);color:#fff;font-size:14px;font-weight:600}
@@ -1500,6 +1509,7 @@ button{-webkit-tap-highlight-color:transparent}
 /* --------------------------------------------------------------------------
    14. 深色主题：账本筛选、预算与账单详情面板（reference-record）
    -------------------------------------------------------------------------- */
+:root[data-theme="dark"] .date-line{background:transparent;border-color:transparent}
 :root[data-theme="dark"] .filter button{color:var(--muted)}
 :root[data-theme="dark"] .filter button.active{background:var(--accent);color:#fff}
 :root[data-theme="dark"] #monthly-budget .budget-status,
@@ -1580,3 +1590,13 @@ button{-webkit-tap-highlight-color:transparent}
 :root[data-theme="dark"] .report-toolbar{color:var(--ink)}
 :root[data-theme="dark"] .report-toolbar button{background:var(--well);color:var(--ink)}
 :root[data-theme="dark"] .report-fullscreen{background:var(--page)}
+
+
+/* --------------------------------------------------------------------------
+   15. 转账模式紧凑面板：按内容高度贴合底部，去掉面板内的空白区块
+   -------------------------------------------------------------------------- */
+#manual-panel.transfer-mode{height:auto;max-height:94vh;max-height:94dvh}
+#manual-panel.transfer-mode #manual{height:auto;min-height:0}
+#manual-panel.transfer-mode .manual-body{flex:0 0 auto;min-height:0;overflow:visible}
+#manual-panel.transfer-mode .category-card{flex:0 0 auto;min-height:0}
+#manual-panel.transfer-mode .entry-keyboard{flex:0 0 auto}

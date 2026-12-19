@@ -1,5 +1,5 @@
 /* Incumbent mint controls; thermal paper is local to the full-screen report. */
-#sheet.bill-report-sheet{height:88vh;height:88dvh}
+#sheet.bill-report-sheet{height:auto;max-height:88vh;max-height:88dvh}
 #sheet.bill-report-sheet #sheet-content{display:flex;flex-direction:column;overflow:hidden;padding:0}
 .bill-report-root,.report-form{display:flex;flex-direction:column;flex:1;min-height:0;width:100%;color:#293145}
 .bill-report-root{position:relative}

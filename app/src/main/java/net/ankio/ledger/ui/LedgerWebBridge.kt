@@ -816,15 +816,19 @@ class LedgerWebBridge(private val activity: MainActivity) {
         val prefs = activity.getSharedPreferences("qizhang.ui", android.content.Context.MODE_PRIVATE)
         JSONObject().put("ok", true)
             .put("theme", prefs.getString("theme", "system") ?: "system")
-            .put("defaultPage", prefs.getString("defaultPage", "ledger") ?: "ledger").toString()
+            .put("defaultPage", prefs.getString("defaultPage", "ledger") ?: "ledger")
+            .put("statsType", prefs.getString("statsType", "balance") ?: "balance").toString()
     } catch (_: Exception) { failure("偏好读取失败").toString() }
 
     @JavascriptInterface
     fun setUiPreference(key: String, value: String): String = try {
-        checkInput(key in setOf("theme", "defaultPage"), "偏好项无效")
+        checkInput(key in setOf("theme", "defaultPage", "statsType"), "偏好项无效")
         checkInput(value.length <= 32, "偏好值无效")
-        if (key == "theme") checkInput(value in setOf("system", "light", "dark"), "主题无效")
-        else checkInput(value in setOf("ledger", "stats", "assets", "settings"), "默认页面无效")
+        when (key) {
+            "theme" -> checkInput(value in setOf("system", "light", "dark"), "主题无效")
+            "defaultPage" -> checkInput(value in setOf("ledger", "stats", "assets", "settings"), "默认页面无效")
+            else -> checkInput(value in setOf("balance", "expense", "income"), "统计默认页签无效")
+        }
         activity.getSharedPreferences("qizhang.ui", android.content.Context.MODE_PRIVATE).edit().putString(key, value).apply()
         JSONObject().put("ok", true).toString()
     } catch (error: Exception) { failure(error.message ?: "偏好保存失败").toString() }

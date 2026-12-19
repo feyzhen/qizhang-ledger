@@ -3,6 +3,7 @@ package net.ankio.ledger.ui
 import android.app.Dialog
 import android.content.Context
 import android.content.res.ColorStateList
+import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.RectF
@@ -14,10 +15,19 @@ import android.view.WindowInsets
 import android.view.WindowManager
 import android.widget.*
 
-/** Shared native sheet styling; credentials never need to enter the WebView. */
+/** Shared native sheet styling; follows the app theme (light/dark) and brand blue accent. */
 class MintDialog(val context: Context, title: String, subtitle: String = "") {
     private var embedded: EmbeddedModelPage? = null
     private var embeddedDismiss: (() -> Unit)? = null
+    private val dark = isDark(context)
+    private val surface = surfaceColor(context)
+    private val ink = if (dark) Color.rgb(232, 235, 242) else INK
+    private val muted = if (dark) Color.rgb(152, 162, 181) else MUTED
+    private val accent = if (dark) Color.rgb(110, 147, 255) else ACCENT
+    private val pale = if (dark) Color.rgb(35, 44, 62) else PALE
+    private val lineColor = if (dark) Color.rgb(48, 58, 76) else LINE
+    private val handleColor = if (dark) Color.rgb(58, 68, 87) else Color.rgb(196, 217, 206)
+    private val rippleColor = if (dark) 0x33FFFFFF else 0x26002FA7
     val dialog = object:Dialog(context) {
         override fun dismiss() {
             if(!isShowing || window?.decorView?.isAttachedToWindow!=true)return
@@ -34,7 +44,7 @@ class MintDialog(val context: Context, title: String, subtitle: String = "") {
         }
     }.apply {
         orientation = LinearLayout.VERTICAL
-        background = shape(Color.WHITE, 26)
+        background = shape(surface, 26)
         setPadding(0,dp(12),0,0)
     }
     init {
@@ -55,7 +65,7 @@ class MintDialog(val context: Context, title: String, subtitle: String = "") {
         dialog.window?.apply {
             setBackgroundDrawableResource(android.R.color.transparent)
             addFlags(WindowManager.LayoutParams.FLAG_DIM_BEHIND)
-            setDimAmount(.35f)
+            setDimAmount(if(dark) .55f else .35f)
             setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
         }
     }
@@ -73,7 +83,7 @@ class MintDialog(val context: Context, title: String, subtitle: String = "") {
     fun showEmbedded(activity:MainActivity,origin:RectF?,originRadius:Float?=null,pageTag:String="embedded-panel-page") {
         (root.parent as? android.view.ViewGroup)?.removeView(root)
         root.tag=pageTag
-        root.addView(View(context).apply { background=shape(Color.rgb(196,217,206),2);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO },0,LinearLayout.LayoutParams(dp(30),dp(4)).apply { gravity=Gravity.CENTER_HORIZONTAL;bottomMargin=dp(8) })
+        root.addView(View(context).apply { background=shape(handleColor,2);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO },0,LinearLayout.LayoutParams(dp(30),dp(4)).apply { gravity=Gravity.CENTER_HORIZONTAL;bottomMargin=dp(8) })
         (root.background as GradientDrawable).cornerRadii=floatArrayOf(dp(30).toFloat(),dp(30).toFloat(),dp(30).toFloat(),dp(30).toFloat(),0f,0f,0f,0f)
         root.setOnApplyWindowInsetsListener(null)
         embedded=EmbeddedModelPage(activity,root,origin,originRadius) { embedded=null;embeddedDismiss?.invoke() }
@@ -84,8 +94,16 @@ class MintDialog(val context: Context, title: String, subtitle: String = "") {
     fun shape(color: Int, radius: Int = 12, border: Int? = null) = GradientDrawable().apply {
         setColor(color); cornerRadius = dp(radius).toFloat(); border?.let { setStroke(dp(1),it) }
     }
+    private fun themed(color: Int) = when (color) {
+        INK -> ink
+        MUTED -> muted
+        GREEN -> accent
+        PALE -> pale
+        LINE -> lineColor
+        else -> color
+    }
     fun text(value: String, size: Int = 14, color: Int = INK, bold: Boolean = false) = TextView(context).apply {
-        text = value; textSize = size.toFloat(); setTextColor(color)
+        text = value; textSize = size.toFloat(); setTextColor(themed(color))
         if (bold) setTypeface(typeface,Typeface.BOLD)
         setLineSpacing(dp(3).toFloat(),1f)
     }
@@ -94,8 +112,8 @@ class MintDialog(val context: Context, title: String, subtitle: String = "") {
     }
     fun button(value: String, primary: Boolean = false) = Button(context).apply {
         text = value; textSize = 14f; isAllCaps = false; minHeight = dp(48); minimumHeight = dp(48)
-        setPadding(dp(12),dp(8),dp(12),dp(8)); setTextColor(if(primary)Color.WHITE else GREEN)
-        background = RippleDrawable(ColorStateList.valueOf(0x25308060),shape(if(primary)GREEN else PALE,if(primary)20 else 12),shape(Color.WHITE,if(primary)20 else 12))
+        setPadding(dp(12),dp(8),dp(12),dp(8)); setTextColor(if(primary)Color.WHITE else accent)
+        background = RippleDrawable(ColorStateList.valueOf(rippleColor),shape(if(primary)accent else pale,if(primary)20 else 12),shape(surface,if(primary)20 else 12))
         backgroundTintList = null
         stateListAnimator = null
     }
@@ -118,10 +136,18 @@ class MintDialog(val context: Context, title: String, subtitle: String = "") {
     }
     companion object {
         val GREEN = Color.rgb(39,158,128)
-        val PALE = Color.rgb(227,243,239)
+        val PALE = Color.rgb(234,240,251)
         val INK = Color.rgb(16,20,33)
         val MUTED = Color.rgb(105,118,139)
         val LINE = Color.rgb(224,230,236)
+        val ACCENT = Color.rgb(0,47,167)
+        fun isDark(context: Context): Boolean {
+            val mode = context.getSharedPreferences("qizhang.ui", Context.MODE_PRIVATE).getString("theme", "system") ?: "system"
+            if (mode == "dark") return true
+            if (mode == "light") return false
+            return context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        }
+        fun surfaceColor(context: Context): Int = if (isDark(context)) Color.rgb(23, 28, 37) else Color.WHITE
         fun confirm(context: Context, title: String, message: String, positive: String, onConfirm: () -> Unit) {
             val sheet = MintDialog(context,title)
             sheet.content.addView(sheet.text(message,14,MUTED))
