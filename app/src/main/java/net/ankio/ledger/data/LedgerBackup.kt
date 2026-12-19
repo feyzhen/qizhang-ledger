@@ -13,7 +13,7 @@ data class ValidatedBackup(val records: List<LedgerRecord>, val channels: Map<Ch
     val histories:Map<String,List<RestoredCaptureHistory>> = emptyMap(),
     val reimbursement: JSONObject? = null, val defaultAccountUid:String? = null,
     val channelDefaultAccounts:Map<String,String> = emptyMap(),
-    val transfers:List<AccountTransfer> = emptyList())
+    val transfers:List<AccountTransfer> = emptyList(), val recurring:List<RecurringRule> = emptyList())
 
 object LedgerBackup {
     const val MAX_BYTES = 16 * 1024 * 1024
@@ -55,7 +55,7 @@ object LedgerBackup {
     }
     fun encode(store: LedgerStore, channels: ChannelSettings): String = synchronized(store) {
         val records=store.all()
-        val root=JSONObject(encode(records, channels, store.accounts(), store.customCategories(),store.defaultAccount()?.uid,store.channelDefaultAccounts(),AccountTransfers(store).list()))
+        val root=JSONObject(encode(records, channels, store.accounts(), store.customCategories(),store.defaultAccount()?.uid,store.channelDefaultAccounts(),AccountTransfers(store).list(),RecurringBills(store).list()))
         val histories=JSONObject()
         val grouped=store.captureHistories()
         var imageBytes=0L
@@ -90,6 +90,8 @@ object LedgerBackup {
         db.beginTransaction()
         try {
             val count=store.mergeRestored(backup.records,backup.accounts,backup.categories,backup.transfers)
+            val rules=RecurringBills(store)
+            backup.recurring.forEach { runCatching { rules.save(it) } }
             if(!hadAccounts) {
                 if(backup.defaultAccountUid!=null)store.setDefaultAccount(backup.defaultAccountUid)
                 backup.channelDefaultAccounts.forEach { (channel,uid)->store.setChannelDefaultAccount(channel,uid) }
@@ -118,7 +120,7 @@ object LedgerBackup {
 
     fun encode(records: List<LedgerRecord>, channels: ChannelSettings,
                accounts: List<LedgerAccount> = emptyList(), categories: List<CustomCategory> = emptyList(), defaultAccountUid:String? = null,
-               channelDefaultAccounts:Map<String,String> = emptyMap(), transfers:List<AccountTransfer> = emptyList()): String {
+               channelDefaultAccounts:Map<String,String> = emptyMap(), transfers:List<AccountTransfer> = emptyList(), recurring:List<RecurringRule> = emptyList()): String {
         validateChannelDefaults(channelDefaultAccounts,accounts)
         val settings = JSONObject()
         ChannelSettings.Channel.entries.forEach { settings.put(it.key, channels.enabled(it)) }
@@ -164,10 +166,20 @@ object LedgerBackup {
                 .put("fromEffect",AccountTransfers.effect(from.type,value.amountCents,true))
                 .put("toEffect",AccountTransfers.effect(to.type,value.amountCents,false)))
         }
-        return JSONObject().put("format", "simple-ledger").put("version", 8)
+        val recurringArray=JSONArray()
+        recurring.forEach { rule ->
+            rule.validate()
+            recurringArray.put(JSONObject().put("uid",rule.uid).put("direction",rule.direction).put("amountCents",rule.amountCents)
+                .put("merchant",rule.merchant).put("category",rule.category).put("note",rule.note)
+                .put("accountUid",rule.accountUid.orEmpty()).put("toAccountUid",rule.toAccountUid.orEmpty())
+                .put("cycle",rule.cycle).put("startAt",rule.startAt).put("nextAt",rule.nextAt)
+                .put("active",rule.active).put("createdAt",rule.createdAt))
+        }
+        return JSONObject().put("format", "simple-ledger").put("version", 9)
             .put("channels", settings).put("records", array).put("accounts", accountArray)
             .put("customCategories", custom).put("defaultAccountUid",defaultAccountUid?:JSONObject.NULL)
-            .put("channelDefaultAccounts",JSONObject(channelDefaultAccounts)).put("transfers",transferArray).toString(2)
+            .put("channelDefaultAccounts",JSONObject(channelDefaultAccounts)).put("transfers",transferArray)
+            .put("recurring",recurringArray).toString(2)
     }
 
     private fun validateChannelDefaults(defaults:Map<String,String>,accounts:List<LedgerAccount>) {
@@ -193,7 +205,7 @@ object LedgerBackup {
     /** Reuse the legacy schema validation for ZIP metadata, whose image bytes live separately. */
     internal fun decodeMetadata(root: JSONObject): ValidatedBackup {
         val version = root.get("version")
-        require(root.get("format") == "simple-ledger" && version is Int && version in 1..8) { "备份格式或版本不支持" }
+        require(root.get("format") == "simple-ledger" && version is Int && version in 1..9) { "备份格式或版本不支持" }
         val array = root.getJSONArray("records")
         require(array.length() <= 100_000) { "备份记录过多" }
         val uids = mutableSetOf<String>()
@@ -340,6 +352,17 @@ object LedgerBackup {
             }
         }
         val reimbursement=if(root.has("reimbursement"))ReimbursementStore.validateBackup(root.getJSONObject("reimbursement"),records) else null
-        return ValidatedBackup(records, channels, accounts, categories,histories,reimbursement,defaultAccountUid,channelDefaultAccounts,transfers)
+        val recurring=if(version>=9 && root.has("recurring")) {
+            val values=root.getJSONArray("recurring");require(values.length()<=10_000) { "周期账单过多" }
+            (0 until values.length()).map { index ->
+                val obj=values.getJSONObject(index)
+                fun num(key:String):Long { val v=obj.get(key);require(v is Int || v is Long);return (v as Number).toLong() }
+                fun str(key:String,max:Int):String=obj.getString(key).also { require(it.length<=max) }
+                RecurringRule(str("uid",36),str("direction",16),num("amountCents"),str("merchant",120),str("category",64),
+                    str("note",500),str("accountUid",36).ifBlank { null },str("toAccountUid",36).ifBlank { null },
+                    str("cycle",16),num("startAt"),num("nextAt"),obj.getBoolean("active"),num("createdAt"))
+            }
+        } else emptyList()
+        return ValidatedBackup(records, channels, accounts, categories,histories,reimbursement,defaultAccountUid,channelDefaultAccounts,transfers,recurring)
     }
 }

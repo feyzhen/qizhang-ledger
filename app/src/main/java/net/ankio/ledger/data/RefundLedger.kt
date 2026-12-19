@@ -33,7 +33,7 @@ internal fun validRefundSummary(bill:ParsedBill)=bill.refund?.mode=="cumulative"
 
 internal fun validRefundEvidence(bill: ParsedBill): Boolean {
     val refund = bill.refund ?: return false
-    return refund.provider in setOf("wechat", "alipay") && refund.originalAmountCents in 1..Money.MAX_CENTS &&
+    return refund.provider in setOf("wechat", "alipay", "manual") && refund.originalAmountCents in 1..Money.MAX_CENTS &&
         refund.refundedCents in 0..refund.originalAmountCents && bill.direction == Direction.EXPENSE &&
         bill.amountCents == refund.originalAmountCents - refund.refundedCents &&
         (refund.mode == "cumulative" || refund.mode == "single" && !refund.refundId.isNullOrBlank())

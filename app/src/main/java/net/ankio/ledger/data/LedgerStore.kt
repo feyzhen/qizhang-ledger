@@ -44,7 +44,7 @@ sealed class IngestResult {
 
 data class DeletedRecord(val id:Long,val expiresAt:Long)
 
-class LedgerStore(context: Context, private val name: String = "ledger.db", private val screenshots: ScreenshotStore = ScreenshotStore.get(context)) : SQLiteOpenHelper(context, name, null, 15) {
+class LedgerStore(context: Context, private val name: String = "ledger.db", private val screenshots: ScreenshotStore = ScreenshotStore.get(context)) : SQLiteOpenHelper(context, name, null, 16) {
     internal val reimbursementContext: Context = context.applicationContext
     internal val reimbursementDirectory = java.io.File(context.filesDir, "reimbursement-originals/" + UUID.nameUUIDFromBytes(name.toByteArray()).toString())
     private val changes = ChangeLog(context, name)
@@ -89,15 +89,19 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
         ReimbursementStore.createSchema(db)
         AccountPostings.create(db)
         AccountTransfers.createSchema(db)
+        RecurringBills.createSchema(db)
+        createRefundEvents(db)
     }
 
     override fun onUpgrade(db: SQLiteDatabase, oldVersion: Int, newVersion: Int) {
         if(oldVersion<13)upgradeLegacy(db,oldVersion,13)
-        check(oldVersion in 1..14 && newVersion==15) { "Unsupported database migration $oldVersion → $newVersion" }
+        check(oldVersion in 1..15 && newVersion==16) { "Unsupported database migration $oldVersion → $newVersion" }
         val accountColumns=db.rawQuery("PRAGMA table_info(accounts)",null).use { c->buildSet { while(c.moveToNext())add(c.getString(1)) } }
         if("icon" !in accountColumns)db.execSQL("ALTER TABLE accounts ADD COLUMN icon TEXT NOT NULL DEFAULT ''")
         AccountPostings.create(db)
         AccountTransfers.createSchema(db)
+        RecurringBills.createSchema(db)
+        createRefundEvents(db)
     }
 
     private fun upgradeLegacy(db:SQLiteDatabase,oldVersion:Int,newVersion:Int) {
@@ -208,6 +212,13 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
             at INTEGER NOT NULL,kind TEXT NOT NULL,amount INTEGER,refunded INTEGER NOT NULL,
             raw_text TEXT NOT NULL,refund_mode TEXT NOT NULL,refund_id TEXT,refund_amount INTEGER,
             PRIMARY KEY(record_id,sequence))""")
+    }
+
+    private fun createRefundEvents(db: SQLiteDatabase) {
+        db.execSQL("""CREATE TABLE IF NOT EXISTS refund_events(
+            id INTEGER PRIMARY KEY AUTOINCREMENT,record_id INTEGER NOT NULL,amount INTEGER NOT NULL,
+            occurred_at INTEGER NOT NULL,note TEXT NOT NULL,created_at INTEGER NOT NULL)""")
+        db.execSQL("CREATE INDEX IF NOT EXISTS refund_events_record ON refund_events(record_id,occurred_at DESC)")
     }
 
     private fun createMerchantIcons(db: SQLiteDatabase) {
@@ -602,7 +613,13 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
         require(amount != null && (amount > 0 || amount == 0L && validRefundSummary(record.bill))) { "请输入有效金额" }
         require(record.bill.refund == null || validRefundSummary(record.bill)) { "退款账单金额必须等于原付金额减累计退款" }
         if (record.id != 0L) {
-            require(previous?.bill?.refund == null || record.bill.refund == previous.bill.refund && amount == previous.bill.amountCents) { "退款账单请保留实付金额" }
+            val beforeRefund = previous?.bill?.refund
+            val afterRefund = record.bill.refund
+            val manualRefundUpdate = beforeRefund != null && afterRefund != null && beforeRefund.provider == "manual" && afterRefund.provider == "manual" &&
+                afterRefund.originalAmountCents == beforeRefund.originalAmountCents &&
+                afterRefund.refundedCents >= beforeRefund.refundedCents &&
+                amount == afterRefund.originalAmountCents - afterRefund.refundedCents
+            require(previous?.bill?.refund == null || manualRefundUpdate || record.bill.refund == previous.bill.refund && amount == previous.bill.amountCents) { "退款账单请保留实付金额" }
         }
         require(amount <= Money.MAX_CENTS) { "金额过大" }
         require(record.bill.direction != null) { "请选择收入或支出" }
@@ -643,6 +660,16 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
             }
         }
         return saved
+    }
+
+    @Synchronized fun renameRecord(id: Long, name: String): LedgerRecord {
+        val clean = name.trim().take(120)
+        require(clean.isNotEmpty()) { "账单名称不能为空" }
+        val previous = requireNotNull(get(id)) { "账单已不存在" }
+        require(clean.codePointCount(0, clean.length) <= 120) { "账单名称最多 120 个字符" }
+        val updated = saveEdited(previous.copy(bill = previous.bill.copy(merchant = clean)), log = false)
+        logChange("重命名账单", "重命名账单：${previous.bill.merchant} → $clean", changeUndoEdit(previous))
+        return updated
     }
 
     /** Tag changes preserve category, financial fields and any other bill tags. */
@@ -873,6 +900,37 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
 
     fun get(id: Long): LedgerRecord? = readableDatabase.query("records", null, "id = ? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=records.id)",
         arrayOf(id.toString()), null, null, null).use { if (it.moveToFirst()) read(it) else null }
+
+    /** Applies a manually recorded full or partial refund to an existing posted expense. */
+    @Synchronized fun markRefund(id: Long, amountCents: Long, at: Long, note: String): LedgerRecord = synchronized(this) {
+        val record = requireNotNull(get(id)) { "账单已不存在" }
+        require(record.state == RecordState.POSTED && record.bill.direction == Direction.EXPENSE) { "仅支出账单可以标记退款" }
+        require(amountCents in 1..Money.MAX_CENTS && at in 1..4_102_444_800_000L && note.length <= 500) { "退款信息无效" }
+        val previousRefund = record.bill.refund
+        val original = previousRefund?.originalAmountCents ?: requireNotNull(record.bill.amountCents) { "账单金额无效" }
+        val refunded = (previousRefund?.refundedCents ?: 0L) + amountCents
+        require(refunded <= original) { "累计退款不能超过原账单金额" }
+        val db = writableDatabase
+        db.beginTransaction()
+        try {
+            db.insertOrThrow("refund_events", null, ContentValues().apply {
+                put("record_id", id); put("amount", amountCents); put("occurred_at", at)
+                put("note", note.trim()); put("created_at", System.currentTimeMillis())
+            })
+            val sequence = (captureHistory(id).maxOfOrNull { it.sequence } ?: 0) + 1
+            insertHistory(db, id, RecordCaptureHistory(sequence, at, if (refunded == original) "full_refund" else "partial_refund",
+                original - refunded, refunded, note.trim(), false, "cumulative", null, amountCents))
+            db.setTransactionSuccessful()
+        } finally { db.endTransaction() }
+        val updated = record.copy(bill = record.bill.copy(
+            amountCents = original - refunded,
+            refund = RefundInfo(provider = previousRefund?.provider ?: "manual", originalAmountCents = original,
+                refundedCents = refunded, mode = "cumulative")
+        ))
+        val saved = saveEdited(updated, log = false)
+        logChange("标记退款", "标记退款：${saved.bill.merchant} ¥${Money.display(amountCents)}", changeUndoEdit(record))
+        saved
+    }
 
     fun captureHistory(recordId: Long): List<RecordCaptureHistory> = readableDatabase.query("capture_history", null,
         "record_id=?",arrayOf(recordId.toString()),null,null,"sequence ASC").use { c -> buildList {

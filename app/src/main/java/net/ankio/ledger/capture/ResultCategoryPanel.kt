@@ -49,7 +49,7 @@ internal class ResultCategoryPanel(private val context:Context) {
         rebuild()
         val measuredWidth=(bar.width-bar.paddingLeft-bar.paddingRight).coerceAtLeast(colors.dp(200))
         content.measure(View.MeasureSpec.makeMeasureSpec(measuredWidth,View.MeasureSpec.EXACTLY),View.MeasureSpec.makeMeasureSpec(0,View.MeasureSpec.UNSPECIFIED))
-        val maxHeight=(context.resources.displayMetrics.heightPixels-colors.dp(320)).coerceAtLeast(colors.dp(96)).coerceAtMost(colors.dp(222))
+        val maxHeight=(context.resources.displayMetrics.heightPixels-colors.dp(320)).coerceAtLeast(colors.dp(120)).coerceAtMost(colors.dp(268))
         target.removeAllViews()
         target.addView(scroll,LinearLayout.LayoutParams(-1,content.measuredHeight.coerceAtMost(maxHeight)))
         root=bar;menu=scroll;onClose=closed
@@ -84,17 +84,7 @@ internal class ResultCategoryPanel(private val context:Context) {
         val active=list.firstOrNull {it.first==activeMain}?:list.first()
         activeMain=active.first
         content.removeAllViews()
-        val switchDirection=onDirection
-        if(switchDirection!=null) addGrid(content,colors,listOf("支出","收入"),columns=2,selected={ (it=="支出")==(direction!="INCOME") }) { label ->
-            val next=if(label=="支出")"EXPENSE" else "INCOME"
-            if(next==direction)return@addGrid
-            val problem=switchDirection.invoke(next)
-            if(problem!=null){report(problem);return@addGrid}
-            direction=next;activeSub=""
-            activeMain=ResultCategoryCatalog.list(context,direction).firstOrNull()?.first.orEmpty()
-            rebuild()
-        }
-        addGrid(content,colors,list.map {it.first},columns=4,selected={it==activeMain}) {name ->
+        addGrid(content,colors,list.map {it.first},columns=5,selected={it==activeMain}) {name ->
             if(name==activeMain && activeSub.isEmpty()) {close();return@addGrid}
             val previousMain=activeMain
             activeMain=name;activeSub=""
@@ -109,7 +99,7 @@ internal class ResultCategoryPanel(private val context:Context) {
             setPadding(colors.dp(4),colors.dp(8),colors.dp(4),colors.dp(1))
         }
         content.addView(label)
-        addGrid(content,colors,active.second,columns=3,selected={it==activeSub}) {sub ->
+        addGrid(content,colors,active.second,columns=4,selected={it==activeSub}) {sub ->
             val value="${active.first} / $sub"
             val problem=choose?.invoke(value)
             if(problem!=null)report(problem) else {activeSub=sub;close()}
@@ -122,30 +112,40 @@ internal class ResultCategoryPanel(private val context:Context) {
             if(index%columns==0) {
                 row=LinearLayout(context).apply {
                     orientation=LinearLayout.HORIZONTAL
-                    layoutParams=LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT).apply {topMargin=if(index==0)colors.dp(1) else colors.dp(6)}
+                    layoutParams=LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT,LinearLayout.LayoutParams.WRAP_CONTENT).apply {topMargin=if(index==0)colors.dp(2) else colors.dp(6)}
                     box.addView(this)
                 }
             }
             val on=selected(name)
-            val chip=TextView(context).apply {
-                text=name
-                textSize=if(columns>=4)13f else 12f
+            val card=LinearLayout(context).apply {
+                orientation=LinearLayout.VERTICAL
                 gravity=Gravity.CENTER
-                setSingleLine(true);ellipsize=TextUtils.TruncateAt.END
-                minHeight=colors.dp(if(columns>=4)38 else 34)
-                includeFontPadding=false
-                background=colors.background(if(on)colors.primary else (if(colors.dark)0xff2c3632.toInt() else 0xfff2f6f7.toInt()),12)
-                setTextColor(if(on)Color.WHITE else colors.ink)
-                if(on)setTypeface(typeface,Typeface.BOLD)
+                minimumHeight=colors.dp(66)
+                background=colors.background(if(on)colors.primary else (if(colors.dark)0xff2c3632.toInt() else 0xfff2f6f7.toInt()),14)
                 isClickable=true;isFocusable=true
-                setPadding(colors.dp(4),0,colors.dp(4),0)
                 contentDescription=name+(if(on)"，已选中" else "")
                 setOnClickListener {view -> view.performHapticFeedback(HapticFeedbackConstants.KEYBOARD_TAP);onPick(name)}
                 layoutParams=LinearLayout.LayoutParams(0,LinearLayout.LayoutParams.WRAP_CONTENT,1f).apply {
                     if(index%columns!=columns-1)rightMargin=colors.dp(6)
                 }
+                val glyph=TextView(context).apply {
+                    text=name.take(1)
+                    textSize=13f;gravity=Gravity.CENTER;includeFontPadding=false
+                    setTextColor(if(on)Color.WHITE else colors.ink)
+                    setTypeface(typeface,Typeface.BOLD)
+                    background=colors.background(if(on)Color.WHITE else (if(colors.dark)0xff3b4550.toInt() else 0xffe2e8f2.toInt()),11)
+                    if(on)setTextColor(if(colors.dark)0xff10233f.toInt() else colors.primary)
+                    layoutParams=LinearLayout.LayoutParams(colors.dp(28),colors.dp(28)).apply {topMargin=colors.dp(7)}
+                }
+                addView(glyph)
+                val label=TextView(context).apply {
+                    text=name;textSize=10.5f;gravity=Gravity.CENTER;includeFontPadding=false;setSingleLine();ellipsize=TextUtils.TruncateAt.END
+                    setTextColor(if(on)Color.WHITE else colors.ink)
+                    layoutParams=LinearLayout.LayoutParams(-1,LinearLayout.LayoutParams.WRAP_CONTENT).apply {topMargin=colors.dp(5);bottomMargin=colors.dp(6);leftMargin=colors.dp(2);rightMargin=colors.dp(2)}
+                }
+                addView(label)
             }
-            row!!.addView(chip)
+            row!!.addView(card)
         }
         val remainder=items.size%columns
         if(remainder!=0 && row!=null)repeat(columns-remainder) {

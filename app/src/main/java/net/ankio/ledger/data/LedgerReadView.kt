@@ -70,6 +70,63 @@ class LedgerReadView(private val store:LedgerStore) {
         return JSONObject().put("records",rows).put("hasMore",more).put("offset",offset).put("limit",limit)
             .put("nextCursor",if(more && last!=null)JSONObject().put("occurredAt",last.getLong("occurredAt")).put("id",last.getLong("id")) else JSONObject.NULL)
     }
+    fun recordsRange(start: Long, end: Long, category: String, direction: String, offset: Int, limit: Int, reimbursement: String): JSONObject {
+        require(start in 1..end && category.length <= 1024 && offset in 0..1_000_000 && limit in 1..200)
+        require(direction.isEmpty() || direction in Direction.entries.map { it.name })
+        val amount = ReimbursementStore.statisticalAmountSql()
+        val where = StringBuilder("r.state='POSTED' AND r.occurred_at>=? AND r.occurred_at<? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=r.id)")
+        val args = mutableListOf(start.toString(), end.toString())
+        if (category.isNotBlank()) { where.append(" AND r.category=?"); args += category }
+        if (direction.isNotBlank()) { where.append(if (direction == "EXPENSE") " AND (r.direction=? OR r.direction IS NULL)" else " AND r.direction=?"); args += direction }
+        when (reimbursement) { "required" -> where.append(" AND r.requires_reimbursement=1"); "notRequired" -> where.append(" AND r.requires_reimbursement=0"); "" -> Unit; else -> throw IllegalArgumentException("报销条件无效") }
+        where.append(" AND (r.direction!='INCOME' OR $amount>0)")
+        val rows = JSONArray()
+        store.readableDatabase.rawQuery("""SELECT r.id,r.uid,r.merchant,r.category,r.note,r.amount,r.direction,r.occurred_at,r.state,r.source,
+            r.reason,r.duplicate_id,r.refund_provider,r.refund_original,r.refund_amount,r.refund_mode,r.refund_id,r.tags,r.requires_reimbursement,${ReimbursementStore.repaymentAmountSql()}
+            FROM records r WHERE $where ORDER BY r.occurred_at DESC,r.id DESC LIMIT ${limit+1} OFFSET $offset""", args.toTypedArray()).use { c ->
+            while (c.moveToNext()) rows.put(JSONObject().apply {
+                put("id", c.getLong(0)); put("uid", c.getString(1)); put("merchant", c.getString(2)); put("category", c.getString(3)); put("note", c.getString(4))
+                put("amountCents", if (c.isNull(5)) JSONObject.NULL else c.getLong(5)); put("direction", if (c.isNull(6)) JSONObject.NULL else c.getString(6))
+                put("occurredAt", c.getLong(7)); put("state", c.getString(8)); put("source", c.getString(9)); put("reason", c.getString(10))
+                put("duplicateId", if (c.isNull(11)) JSONObject.NULL else c.getLong(11))
+                put("refund", if (c.isNull(12)) JSONObject.NULL else JSONObject().put("provider", c.getString(12)).put("originalAmountCents", c.getLong(13))
+                    .put("refundedCents", c.getLong(14)).put("mode", c.getString(15)).put("refundId", if (c.isNull(16)) JSONObject.NULL else c.getString(16)))
+                put("tags", JSONArray(BillTags.fromStorage(c.getString(17)))); put("requiresReimbursement", c.getInt(18) == 1)
+                put("statisticalAmountCents", if (c.isNull(5)) JSONObject.NULL else c.getLong(5) - c.getLong(19))
+            })
+        }
+        val more = rows.length() > limit
+        if (more) rows.remove(rows.length() - 1)
+        return JSONObject().put("records", rows).put("hasMore", more).put("offset", offset).put("limit", limit)
+    }
+
+    fun summaryRange(start: Long, end: Long, previousStart: Long, previousEnd: Long, reimbursement: String): JSONObject {
+        require(start in 1..end && end <= 4_102_444_800_000L && previousStart in 1..previousEnd) { "统计时间范围无效" }
+        val scope = reimbursementWhere(reimbursement)
+        val amount = ReimbursementStore.statisticalAmountSql()
+        val statisticalScope = " AND (r.direction!='INCOME' OR $amount>0)"
+        fun totals(from: Long, to: Long): JSONObject {
+            val total = JSONObject().put("expense", 0).put("income", 0).put("expenseCount", 0).put("incomeCount", 0)
+            store.readableDatabase.rawQuery("SELECT direction,COALESCE(SUM($amount),0),COUNT(*) FROM records r WHERE state='POSTED' AND occurred_at>=? AND occurred_at<? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=r.id)$scope$statisticalScope GROUP BY direction", arrayOf(from.toString(), to.toString())).use { c ->
+                while (c.moveToNext()) { val key = if (c.getString(0) == "INCOME") "income" else "expense"; total.put(key, c.getLong(1)); total.put(key + "Count", c.getInt(2)) }
+            }
+            return total
+        }
+        val result = JSONObject().put("totals", totals(start, end)).put("previous", totals(previousStart, previousEnd))
+        val categories = JSONArray()
+        store.readableDatabase.rawQuery("SELECT direction,category,SUM($amount),COUNT(*) FROM records r WHERE state='POSTED' AND occurred_at>=? AND occurred_at<? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=r.id)$scope$statisticalScope GROUP BY direction,category ORDER BY SUM($amount) DESC", arrayOf(start.toString(), end.toString())).use { c ->
+            while (c.moveToNext()) categories.put(JSONObject().put("direction", c.getString(0)).put("name", c.getString(1)).put("amount", c.getLong(2)).put("count", c.getInt(3)))
+        }
+        result.put("categories", categories)
+        val days = JSONArray()
+        store.readableDatabase.rawQuery("SELECT strftime('%d',occurred_at/1000,'unixepoch','localtime'),direction,SUM($amount) FROM records r WHERE state='POSTED' AND occurred_at>=? AND occurred_at<? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=r.id)$scope$statisticalScope GROUP BY 1,2 ORDER BY 1", arrayOf(start.toString(), end.toString())).use { c ->
+            while (c.moveToNext()) days.put(JSONObject().put("day", c.getString(0).toInt()).put("direction", c.getString(1)).put("amount", c.getLong(2)))
+        }
+        result.put("days", days)
+        result.put("postedCount", store.readableDatabase.rawQuery("SELECT COUNT(*) FROM records r WHERE state='POSTED' AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=r.id)$scope", null).use { it.moveToFirst(); it.getInt(0) })
+        return result
+    }
+
     fun summary(month:String,reimbursement:String=""):JSONObject {
         val w=window(month);val result=JSONObject().put("month",month)
         val scope=reimbursementWhere(reimbursement)

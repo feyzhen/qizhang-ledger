@@ -4,6 +4,9 @@
   <meta content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; frame-src 'none'; base-uri 'none'; form-action 'none'" http-equiv="Content-Security-Policy"/>
   <meta charset="utf-8"/>
   <meta content="width=device-width, initial-scale=1" name="viewport"/>
+  <script>
+(function(){try{var p=JSON.parse(localStorage.getItem('qizhang.prefs.v1')||'{}');var m=p.theme||'system';var d=m==='dark'||(m==='system'&&window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);document.documentElement.dataset.theme=d?'dark':'light'}catch(e){document.documentElement.dataset.theme='light'}})();
+</script>
   <title>
    柒账
   </title>
@@ -229,6 +232,7 @@
        <i class="fa-solid fa-store">
        </i>
        <input aria-label="商户" id="merchant" maxlength="120" placeholder="商户名称"/>
+       <button type="button" class="rename-action" id="rename-record" onclick="showRenameSheet(draft?.id||0)" aria-label="重命名账单"><i class="fa-solid fa-pen" aria-hidden="true"></i></button>
       </div>
       </div>
       <input data-value="EXPENSE" id="direction" type="hidden"/>
@@ -361,6 +365,11 @@
         <span class="settings-item-text"><b>分类管理</b><small>支出与收入分类、子类和图标</small></span>
         <span class="chevron" aria-hidden="true">›</span>
        </button>
+       <button class="settings-item" id="recurring-entry" type="button" onclick="showRecurringSheet()">
+        <span class="settings-item-icon tone-orange"><i aria-hidden="true" class="fa-solid fa-repeat"></i></span>
+        <span class="settings-item-text"><b>周期账单</b><small>每日 / 每周 / 每月 / 每年自动生成</small></span>
+        <span class="chevron" aria-hidden="true">›</span>
+       </button>
        <button class="settings-item" id="bill-report-entry" type="button" onclick="BillReportUI.open()">
         <span class="settings-item-icon tone-slate"><i aria-hidden="true" class="fa-solid fa-receipt"></i></span>
         <span class="settings-item-text"><b>账单汇总</b><small>按分类和账户查看月度账单</small></span>
@@ -454,6 +463,9 @@
       </button>
       <button data-type="income">
        收入
+      </button>
+      <button data-type="transfer">
+       转账
       </button>
      </div>
      <button aria-label="管理分类" id="manage-category" type="button">
@@ -610,8 +622,17 @@
      <button data-type="income">
       收入
      </button>
+     <button data-type="balance">
+      结余
+     </button>
     </div>
+    <button type="button" class="stats-range" id="stats-range" onclick="chooseStatsRange()"><span id="stats-period-label">本月</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></button>
     <details id="stats-reimbursement" class="stats-reimbursement"><summary aria-label="统计报销筛选"><span id="stats-reimbursement-value">报销：全部</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i></summary><div class="stats-reimbursement-options" role="group" aria-label="统计报销筛选"><button type="button" data-reimbursement="" aria-pressed="true">全部账单<i class="fa-solid fa-check" aria-hidden="true"></i></button><button type="button" data-reimbursement="required" aria-pressed="false">需要报销<i class="fa-solid fa-check" aria-hidden="true"></i></button><button type="button" data-reimbursement="notRequired" aria-pressed="false">不需要报销<i class="fa-solid fa-check" aria-hidden="true"></i></button></div></details></div>
+    <section class="card stats-balance-card" id="stats-balance-card" aria-label="收支结余汇总">
+     <div class="stats-balance-income-cell"><span>收入</span><strong id="stats-balance-income">¥ 0.00</strong></div>
+     <div class="stats-balance-expense-cell"><span>支出</span><strong id="stats-balance-expense">¥ 0.00</strong></div>
+     <div class="stats-balance-net"><span>结余</span><strong id="stats-balance-net">¥ 0.00</strong></div>
+    </section>
     <section class="card analysis-card">
      <div class="muted" id="analysis-label">
       本月支出总计

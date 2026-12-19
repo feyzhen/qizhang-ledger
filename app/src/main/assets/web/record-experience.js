@@ -19,8 +19,8 @@ const RecordExperience=(()=>{
   $('manual-date-label').textContent=localTime(manual.occurredAt).slice(0,10)===localTime(Date.now()).slice(0,10)?'今天':localTime(manual.occurredAt).slice(5,10).replace('-','月')+'日';
   $('manual-time').value=localTime(manual.occurredAt);
   $('manual').classList.toggle('income-entry',manualType==='income');
-  document.querySelector('#manual .entry-import').hidden=manualType==='income';
-  document.querySelector('#manual .entry-save').textContent='保存入账';
+  document.querySelector('#manual .entry-import').hidden=manualType==='income'||manualType==='transfer';
+  document.querySelector('#manual .entry-save').textContent=manualType==='transfer'?'保存转账':'保存入账';
  }
  function setManualAccount(uid){manual.accountUid=uid;manual.accountSpecified=true;manualFields();remember()}
  function manualValues(){return {accountUid:manual.accountUid,occurredAt:manual.occurredAt}}

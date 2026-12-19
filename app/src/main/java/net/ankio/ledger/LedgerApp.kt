@@ -47,6 +47,8 @@ class LedgerApp : Application() {
                     result.bill?.let { store.repairMerchantLabel(record.id,it,result.merchantIcon) }
                 }
             }
+            val generated=RecurringBills(store).generate()
+            if(generated>0)changed()
             store.discardRejectedDrafts().forEach { (id,message) -> tasks.skipRefundReceipt(id,message) }
             store.discardStandaloneRefundReceipts().forEach { tasks.skipRefundReceipt(it) }
             store.reconcilePendingRefunds().forEach { (from,to) -> tasks.reassignRecord(from,to) }
@@ -71,13 +73,20 @@ class LedgerApp : Application() {
             bookStores.getOrPut(id) { LedgerStore(this, bookDbName(id)) }
         }
     }
+    @Synchronized fun generateRecurring(): Int {
+        val count = RecurringBills(store).generate()
+        if (count > 0) changed()
+        return count
+    }
+
     private fun storedBooks(): org.json.JSONArray = try {
         org.json.JSONArray(bookPrefs.getString("list", "[]") ?: "[]")
     } catch (_: Exception) { org.json.JSONArray() }
     private fun saveStoredBooks(array: org.json.JSONArray) { bookPrefs.edit().putString("list", array.toString()).apply() }
     @Synchronized fun booksJson(): org.json.JSONObject {
         val array = org.json.JSONArray()
-        array.put(org.json.JSONObject().put("id", "default").put("name", "首页账本").put("builtin", true))
+        val defaultName = bookPrefs.getString("defaultName", "首页账本")?.trim().orEmpty().ifEmpty { "首页账本" }
+        array.put(org.json.JSONObject().put("id", "default").put("name", defaultName).put("builtin", true))
         val stored = storedBooks()
         for (i in 0 until stored.length()) {
             val item = stored.optJSONObject(i) ?: continue
@@ -96,6 +105,36 @@ class LedgerApp : Application() {
         stored.put(org.json.JSONObject().put("id", id).put("name", clean))
         saveStoredBooks(stored)
         selectBook(id)
+        return org.json.JSONObject().put("ok", true).put("id", id).put("name", clean)
+    }
+    @Synchronized fun renameBook(id: String, name: String): org.json.JSONObject {
+        val clean = name.trim()
+        require(clean.isNotEmpty() && clean.codePointCount(0, clean.length) <= 20) { "账本名称需为 1 至 20 个字符" }
+        val books = booksJson().getJSONArray("books")
+        var exists = false
+        for (i in 0 until books.length()) {
+            val item = books.getJSONObject(i)
+            if (item.getString("id") == id) { exists = true; continue }
+            require(item.getString("name").trim() != clean) { "已存在同名账本" }
+        }
+        require(exists) { "账本不存在" }
+        if (id == "default") {
+            bookPrefs.edit().putString("defaultName", clean).apply()
+        } else {
+            val stored = storedBooks()
+            var updated = false
+            for (i in 0 until stored.length()) {
+                val item = stored.optJSONObject(i) ?: continue
+                if (item.optString("id") == id) {
+                    stored.put(i, org.json.JSONObject().put("id", id).put("name", clean))
+                    updated = true
+                    break
+                }
+            }
+            require(updated) { "账本不存在" }
+            saveStoredBooks(stored)
+        }
+        changed()
         return org.json.JSONObject().put("ok", true).put("id", id).put("name", clean)
     }
     @Synchronized fun selectBook(id: String): org.json.JSONObject {

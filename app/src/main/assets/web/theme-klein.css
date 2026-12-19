@@ -748,20 +748,8 @@ button{-webkit-tap-highlight-color:transparent}
 
 
 /* --------------------------------------------------------------------------
-   7. 右滑删除：圆角危险药丸按钮（参考插件卡片内的危险动作块）
+   7. （已迁移）左滑操作的统一样式见第 13 节 swipe-row / swipe-actions
    -------------------------------------------------------------------------- */
-.swipe-delete{
-  position:absolute;right:8px;top:8px;bottom:8px;width:64px;min-height:48px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;
-  border-radius:16px;background:#C9503C;color:#fff;
-  font-size:11.5px;font-weight:600;line-height:1.2;
-  box-shadow:0 6px 14px rgba(201,80,60,.22);
-  transition:transform .16s cubic-bezier(.22,1,.36,1);
-}
-.swipe-delete i{font-size:16px}
-.swipe-delete:active{transform:scale(.94)}
-.swipe-open>.swipe-delete,.swipe-dragging>.swipe-delete{visibility:visible}
-.swipe-delete:disabled{background:#9AA2AD;box-shadow:none;opacity:1}
 
 /* --------------------------------------------------------------------------
    8. 我的页 · 分组设置列表（参考插件设置页：分组标题 + 白色圆角卡 + 彩色图标块 + 副标题）
@@ -872,8 +860,7 @@ button{-webkit-tap-highlight-color:transparent}
   background:var(--accent);color:#fff;box-shadow:none;
 }
 
-/* 账本切换弹层 */
-#sheet .book-row.is-current{background:rgba(0,47,167,.05)}
+/* 账本切换弹层（旧 book-row 样式已移除，现为 book-card） */
 #sheet .book-current-tag{font-style:normal;font-size:11px;font-weight:600;color:var(--accent);margin-left:6px}
 .book-new-form{display:flex;gap:8px;margin:12px 0 4px}
 .book-new-form input{
@@ -940,11 +927,6 @@ button{-webkit-tap-highlight-color:transparent}
 .wheel-units{display:flex;margin:2px 0 -2px;padding:0 6px}
 .wheel-units span{flex:1;text-align:center;font-size:11px;color:var(--muted);letter-spacing:.02em}
 
-#sheet .book-row{display:flex;align-items:center;gap:4px;border-bottom:1px solid var(--line)}
-#sheet .book-row:last-of-type{border-bottom:0}
-#sheet .book-select{flex:1;min-width:0;border-bottom:0!important}
-#sheet .book-delete{flex:none;min-height:32px;padding:0 11px;border-radius:9px;background:#FBEAE7;color:#C9503C;font-size:12px;font-weight:600}
-#sheet .book-delete:active{background:#F6DAD4}
 #sheet .pref-default{display:flex;flex-direction:column;gap:9px;margin:2px 2px 10px;padding:0 0 14px;border-bottom:1px solid var(--line)}
 #sheet .pref-default-label{display:flex;flex-direction:column;gap:3px}
 #sheet .pref-default-label b{font-size:14px;font-weight:600;color:var(--ink)}
@@ -1066,3 +1048,535 @@ button{-webkit-tap-highlight-color:transparent}
 /* 清空账单二次确认第一步的危险入口 */
 #sheet .sheet-row-danger b{color:#C9503C}
 #sheet .sheet-row-danger small{color:rgba(201,80,60,.62)}
+
+/* --------------------------------------------------------------------------
+   11. 深色主题令牌
+   JS 始终把 data-theme 写成解析后的 light / dark（system 由 JS 解析并监听
+   prefers-color-scheme），因此深色规则只需维护 :root[data-theme="dark"] 一份。
+   -------------------------------------------------------------------------- */
+:root[data-theme="dark"]{
+  color-scheme:dark;
+  --accent:#6E93FF;
+  --accent-strong:#4F7AEF;
+  --accent-soft:rgba(110,147,255,.16);
+  --tint:rgba(110,147,255,.14);
+  --well:#1E2430;
+  --paper:#11151D;
+  --ink:#E8EBF2;
+  --muted:#98A2B5;
+  --hint:#6E7889;
+  --line:rgba(255,255,255,.10);
+  --surface:#171C25;
+  --income:#67C7A0;
+  --expense:#E88878;
+  --danger:#E8796A;
+  --page:#0E1219;
+  --shadow:rgba(0,0,0,.35);
+  --green:var(--accent);
+  --account-mint:var(--accent);
+  --account-quiet:#98A2B5;
+  --account-white:#252935;
+  --account-shadow:none;
+}
+
+/* 12.1 页面与弹层底色 */
+:root[data-theme="dark"] body.native-app,
+:root[data-theme="dark"] .app,
+:root[data-theme="dark"] .screen,
+:root[data-theme="dark"] #manual-panel,
+:root[data-theme="dark"] #detailDialog,
+:root[data-theme="dark"] .reference-record,
+:root[data-theme="dark"] .reference-account,
+:root[data-theme="dark"] .screen-account-detail{background:var(--page);color:var(--ink)}
+:root[data-theme="dark"] #settings.mobile-active{background:var(--page);color:var(--ink)}
+:root[data-theme="dark"] #sheet,
+:root[data-theme="dark"] #sheet.account-editor-sheet,
+:root[data-theme="dark"] #sheet.account-picker-sheet,
+:root[data-theme="dark"] #record-panel{background:var(--paper);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] #record-panel .screen-import{background:transparent;color:var(--ink)}
+:root[data-theme="dark"] #manual-panel #manual{background:var(--paper)}
+:root[data-theme="dark"] #manual-panel .manual-panel-content{background:var(--paper)}
+
+/* 12.2 卡片、列表、输入框 */
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .summary,
+:root[data-theme="dark"] .analysis-card,
+:root[data-theme="dark"] #settings .card,
+:root[data-theme="dark"] #settings .settings-list,
+:root[data-theme="dark"] .category-card,
+:root[data-theme="dark"] .entry-import,
+:root[data-theme="dark"] .recognition-entry,
+:root[data-theme="dark"] .bottom-nav,
+:root[data-theme="dark"] .book-card,
+:root[data-theme="dark"] .book-create,
+:root[data-theme="dark"] .change-row,
+:root[data-theme="dark"] .change-undo,
+:root[data-theme="dark"] .wheel-picker,
+:root[data-theme="dark"] .date-line,
+:root[data-theme="dark"] .swipe-row,
+:root[data-theme="dark"] .swipe-row>.entry,
+:root[data-theme="dark"] .recurring-row,
+:root[data-theme="dark"] .stats-balance-card{background:var(--surface);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .filter,
+:root[data-theme="dark"] .segmented,
+:root[data-theme="dark"] .month,
+:root[data-theme="dark"] .stats-range,
+:root[data-theme="dark"] .monthly-budget{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .wheel-indicator{background:rgba(110,147,255,.10);border-color:var(--line)}
+:root[data-theme="dark"] .wheel-picker.compact .wheel-indicator{background:var(--surface);box-shadow:none}
+:root[data-theme="dark"] .wheel-mask.top{background:linear-gradient(180deg,var(--well) 16%,rgba(30,36,48,.86) 55%,rgba(30,36,48,0))}
+:root[data-theme="dark"] .wheel-mask.bottom{background:linear-gradient(0deg,var(--well) 16%,rgba(30,36,48,.86) 55%,rgba(30,36,48,0))}
+:root[data-theme="dark"] .wheel-picker.compact .wheel-mask.top{background:linear-gradient(180deg,var(--well) 8%,rgba(30,36,48,.72) 58%,rgba(30,36,48,0))}
+:root[data-theme="dark"] .wheel-picker.compact .wheel-mask.bottom{background:linear-gradient(0deg,var(--well) 8%,rgba(30,36,48,.72) 58%,rgba(30,36,48,0))}
+:root[data-theme="dark"] input,
+:root[data-theme="dark"] select,
+:root[data-theme="dark"] textarea{background:var(--surface);color:var(--ink);border-color:var(--line);color-scheme:dark}
+:root[data-theme="dark"] input::placeholder,
+:root[data-theme="dark"] textarea::placeholder{color:var(--hint)}
+:root[data-theme="dark"] .toast{background:#232C3B;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.45)}
+:root[data-theme="dark"] .empty-state,
+:root[data-theme="dark"] .empty{color:var(--muted)}
+:root[data-theme="dark"] .switch{background:#3A4457;box-shadow:none}
+:root[data-theme="dark"] .switch[aria-checked="true"]{background:var(--accent);box-shadow:inset 0 1px 4px rgba(0,0,0,.25)}
+:root[data-theme="dark"] .sheet-heading>button{background:var(--well);color:var(--muted)}
+:root[data-theme="dark"] .sheet-actions>button:not(.primary):not(.danger){background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .sheet-actions>.primary{background:var(--accent);color:#fff}
+:root[data-theme="dark"] .sheet-actions>.danger,
+:root[data-theme="dark"] #sheet .danger-primary{background:#8E3A31;color:#fff}
+:root[data-theme="dark"] #sheet .record-cat-sub{background:#28313F;color:var(--ink)}
+:root[data-theme="dark"] #sheet .record-cat-sub.active{background:var(--accent);color:#fff}
+:root[data-theme="dark"] #sheet .record-cat-choice>span{background:#242C3A;color:#AAB3C4}
+:root[data-theme="dark"] #sheet .record-cat-choice.active>span{background:var(--accent);color:#fff}
+:root[data-theme="dark"] #sheet .pref-segment button.active{background:var(--accent);color:#fff;box-shadow:none}
+:root[data-theme="dark"] #record-type.direction-tabs button.active{background:var(--accent);color:#fff;box-shadow:none}
+:root[data-theme="dark"] .reference-record #record-type.direction-tabs{background:var(--well);border-color:var(--line);box-shadow:none}
+:root[data-theme="dark"] .direction-choices>button{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .direction-choices>.active{background:var(--accent-soft);color:var(--accent)}
+:root[data-theme="dark"] .progress{background:rgba(255,255,255,.10)}
+:root[data-theme="dark"] .tag{background:rgba(110,147,255,.16);color:#B4C4FF}
+:root[data-theme="dark"] .tag.ai{background:rgba(110,147,255,.24);color:#BCD0FF}
+:root[data-theme="dark"] .tag.manual{background:rgba(255,255,255,.08);color:var(--muted)}
+:root[data-theme="dark"] .tag.refunded{background:rgba(103,199,160,.16);color:var(--income)}
+:root[data-theme="dark"] .tag.reimbursement-received{background:rgba(110,147,255,.16);color:#B4C4FF}
+:root[data-theme="dark"] .bill-label-badge{background:rgba(244,180,80,.18);color:#F2C078}
+:root[data-theme="dark"] .category-tone-0{background:rgba(110,147,255,.18)!important;color:#A9BCFF!important}
+:root[data-theme="dark"] .category-tone-1{background:rgba(110,147,255,.22)!important;color:#A9C1FF!important}
+:root[data-theme="dark"] .category-tone-2{background:rgba(244,160,100,.16)!important;color:#F3B381!important}
+:root[data-theme="dark"] .category-tone-3{background:rgba(167,139,250,.16)!important;color:#C0AAFF!important}
+:root[data-theme="dark"] .category-tone-4{background:rgba(232,120,140,.16)!important;color:#F09DB5!important}
+
+/* 12.3 账本首页与统计 */
+:root[data-theme="dark"] .summary-amount,
+:root[data-theme="dark"] .analysis-total,
+:root[data-theme="dark"] .v21-header h1,
+:root[data-theme="dark"] h1,
+:root[data-theme="dark"] h2,
+:root[data-theme="dark"] h3,
+:root[data-theme="dark"] .entry-title,
+:root[data-theme="dark"] .record-name,
+:root[data-theme="dark"] .recurring-head b,
+:root[data-theme="dark"] .change-head b,
+:root[data-theme="dark"] .change-text b,
+:root[data-theme="dark"] .book-name,
+:root[data-theme="dark"] .sheet-heading h2,
+:root[data-theme="dark"] .pref-default-label b,
+:root[data-theme="dark"] .category-name,
+:root[data-theme="dark"] .account-name,
+:root[data-theme="dark"] .settings-item-text b,
+:root[data-theme="dark"] .settings-group-title{color:var(--ink)!important}
+:root[data-theme="dark"] .subtitle,
+:root[data-theme="dark"] .muted,
+:root[data-theme="dark"] .entry-subtitle,
+:root[data-theme="dark"] .record-meta,
+:root[data-theme="dark"] .settings-item-text small,
+:root[data-theme="dark"] .change-text small,
+:root[data-theme="dark"] .pref-default-label small,
+:root[data-theme="dark"] .sheet-copy,
+:root[data-theme="dark"] .stats-balance-card span,
+:root[data-theme="dark"] .recurring-body p,
+:root[data-theme="dark"] .recurring-body>small,
+:root[data-theme="dark"] .summary-label,
+:root[data-theme="dark"] .summary .small,
+:root[data-theme="dark"] .trend,
+:root[data-theme="dark"] .category-heading,
+:root[data-theme="dark"] .account-desc,
+:root[data-theme="dark"] .updated,
+:root[data-theme="dark"] .percentage{color:var(--muted)!important}
+:root[data-theme="dark"] .summary .balance-number.negative,
+:root[data-theme="dark"] .analysis-total.negative,
+:root[data-theme="dark"] .change.negative,
+:root[data-theme="dark"] .stats-balance-card .stats-balance-net strong.negative,
+:root[data-theme="dark"] .legend-row span.negative{color:var(--expense)!important}
+:root[data-theme="dark"] .entry-amount{color:var(--expense)}
+:root[data-theme="dark"] .entry-amount.positive,
+:root[data-theme="dark"] .income{color:var(--income)}
+:root[data-theme="dark"] .change{color:var(--accent)}
+:root[data-theme="dark"] .stats-balance-card .stats-balance-income-cell strong{color:var(--income)}
+:root[data-theme="dark"] .stats-balance-card .stats-balance-expense-cell strong{color:var(--expense)}
+:root[data-theme="dark"] .stats-balance-card .stats-balance-net strong{color:var(--accent)}
+:root[data-theme="dark"] .stats-balance-card .stats-balance-net strong.negative{color:var(--expense)!important}
+:root[data-theme="dark"] .stats-reimbursement summary{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .stats-reimbursement[open] summary{background:#28313F}
+:root[data-theme="dark"] .stats-reimbursement-options{background:var(--surface);border:1px solid var(--line);box-shadow:0 10px 28px rgba(0,0,0,.45)}
+:root[data-theme="dark"] .stats-reimbursement-options>button{color:var(--ink)}
+:root[data-theme="dark"] .stats-reimbursement-options>button[aria-pressed=true]{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .donut:before{background:var(--surface)}
+:root[data-theme="dark"] .donut-center{color:var(--muted)}
+:root[data-theme="dark"] .donut-center strong,
+:root[data-theme="dark"] .donut-center b{color:var(--ink)}
+:root[data-theme="dark"] .legend-row{color:var(--muted)}
+:root[data-theme="dark"] .legend-row span:last-child{color:var(--muted)}
+:root[data-theme="dark"] .legend-row span.negative{color:var(--expense)!important}
+:root[data-theme="dark"] .legend-balance{border-top-color:var(--line)}
+:root[data-theme="dark"] #monthly-budget{color:var(--muted)}
+:root[data-theme="dark"] .budget-status{color:var(--muted)}
+:root[data-theme="dark"] .budget-meter{background:rgba(255,255,255,.10)}
+:root[data-theme="dark"] .budget-fill{background:var(--accent)}
+:root[data-theme="dark"] #monthly-budget.over-budget{color:#F0A27C}
+:root[data-theme="dark"] #monthly-budget.over-budget .budget-fill{background:#D98A5F}
+:root[data-theme="dark"] .recognition-entry .category-icon{background:var(--well);color:var(--muted)}
+:root[data-theme="dark"] .recognition-entry.is-recognizing .category-icon{background:rgba(110,147,255,.16);color:var(--accent)}
+:root[data-theme="dark"] .recognition-entry .entry-title,
+:root[data-theme="dark"] .recognition-entry .entry-subtitle,
+:root[data-theme="dark"] .recognition-entry .recognition-state{color:var(--muted)}
+:root[data-theme="dark"] .recognition-entry .chevron{color:var(--hint)}
+
+/* 12.4 我的 / 设置页 */
+:root[data-theme="dark"] #settings .settings-header>button{color:var(--muted)}
+:root[data-theme="dark"] #settings .payment-settings h2{color:var(--ink)}
+:root[data-theme="dark"] #settings .payment-settings>p,
+:root[data-theme="dark"] #settings .payment-note{color:var(--muted)}
+:root[data-theme="dark"] #settings .payment-app{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] #settings>.shake{background:linear-gradient(135deg,rgba(110,147,255,.20),var(--surface) 72%);border:1px solid var(--line);color:var(--ink)}
+:root[data-theme="dark"] #settings .shake>p{color:var(--muted)}
+:root[data-theme="dark"] #settings .shake .steps{background:rgba(255,255,255,.06)}
+:root[data-theme="dark"] #settings .step{color:var(--muted)}
+:root[data-theme="dark"] #settings .step+.step:before{background:var(--line)}
+:root[data-theme="dark"] #settings .shake-runtime{color:var(--muted)}
+:root[data-theme="dark"] #settings .shake-runtime .chevron,
+:root[data-theme="dark"] #settings .shake-runtime .permission:before{color:var(--hint)}
+:root[data-theme="dark"] #settings .settings-item:active{background:rgba(255,255,255,.05)}
+:root[data-theme="dark"] #settings .settings-item .chevron{color:var(--hint)}
+:root[data-theme="dark"] #settings .tone-blue{background:rgba(110,147,255,.18);color:#9DB6FF}
+:root[data-theme="dark"] #settings .tone-slate{background:rgba(255,255,255,.08);color:#A8B4C6}
+:root[data-theme="dark"] #settings .tone-green{background:rgba(103,199,160,.16);color:#7FD4AF}
+:root[data-theme="dark"] #settings .tone-purple{background:rgba(167,139,250,.16);color:#C0AAFF}
+:root[data-theme="dark"] #settings .tone-orange{background:rgba(244,160,100,.16);color:#F3B381}
+:root[data-theme="dark"] #settings .tone-red{background:rgba(232,120,106,.16);color:#F0927F}
+:root[data-theme="dark"] #settings .settings-item.danger .settings-item-text b{color:#F0927F}
+:root[data-theme="dark"] #settings .settings-item.danger:active{background:rgba(232,120,106,.08)}
+:root[data-theme="dark"] .settings-help h3{color:var(--ink)}
+:root[data-theme="dark"] .settings-help p{color:var(--muted)}
+
+/* 12.5 资产页、账户详情与账户编辑 */
+:root[data-theme="dark"] #assets #hide-assets{background:var(--surface);color:var(--ink);border:1px solid var(--line);box-shadow:none}
+:root[data-theme="dark"] #assets .asset-card{background:linear-gradient(135deg,#1F2A42,#161D2B);border:1px solid var(--line);box-shadow:none}
+:root[data-theme="dark"] #assets .asset-top{color:var(--muted)}
+:root[data-theme="dark"] #assets .asset-top button{color:var(--muted)}
+:root[data-theme="dark"] #assets .asset-total{color:var(--ink)}
+:root[data-theme="dark"] #assets .asset-breakdown{border-top-color:var(--line)}
+:root[data-theme="dark"] #assets .asset-breakdown>div{color:var(--muted)}
+:root[data-theme="dark"] #assets .asset-breakdown>div+div{border-left-color:var(--line)}
+:root[data-theme="dark"] #assets .asset-breakdown b{color:var(--ink)}
+:root[data-theme="dark"] #account-preferences{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+:root[data-theme="dark"] .preference-controls button{color:var(--ink)}
+:root[data-theme="dark"] .preference-surface{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .preference-surface>i:first-child{color:var(--accent)}
+:root[data-theme="dark"] .preference-surface>i:last-child{color:var(--muted)}
+:root[data-theme="dark"] .account-identity small{color:var(--accent)}
+:root[data-theme="dark"] .reference-account-row>i{color:var(--muted)}
+:root[data-theme="dark"] .account-choice.selected{background:rgba(110,147,255,.16)}
+:root[data-theme="dark"] .account-choice small{color:var(--muted)}
+:root[data-theme="dark"] .account-choice>i{color:var(--accent)}
+:root[data-theme="dark"] .account-detail-header button{color:var(--ink)}
+:root[data-theme="dark"] .account-detail-balance{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+:root[data-theme="dark"] .account-detail-tags>span{background:var(--well);color:var(--muted)}
+:root[data-theme="dark"] .account-balance-line p,
+:root[data-theme="dark"] .account-detail-row small{color:var(--muted)}
+:root[data-theme="dark"] .account-detail-actions button{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .account-detail-actions .reference-primary{background:var(--accent);color:#fff}
+:root[data-theme="dark"] .account-month-totals{border-top-color:var(--line)}
+:root[data-theme="dark"] .account-month-totals>div{color:var(--muted)}
+:root[data-theme="dark"] .account-month-totals b{color:var(--ink)}
+:root[data-theme="dark"] .account-month-totals>div+div{border-left-color:var(--line);color:var(--accent)}
+:root[data-theme="dark"] .account-month-totals>div+div b{color:var(--accent)}
+:root[data-theme="dark"] .account-detail-toolbar>button{background:var(--surface);color:var(--ink);border:1px solid var(--line)}
+:root[data-theme="dark"] .account-detail-toolbar>div{background:var(--surface);border:1px solid var(--line)}
+:root[data-theme="dark"] .account-detail-toolbar [data-account-filter]{color:var(--muted)}
+:root[data-theme="dark"] .account-detail-toolbar .active{background:var(--well);color:var(--accent)}
+:root[data-theme="dark"] .account-day{color:var(--hint)}
+:root[data-theme="dark"] .account-detail-row>strong.income{color:var(--income)}
+:root[data-theme="dark"] .account-detail-footer{background:linear-gradient(0deg,var(--page) 60%,rgba(14,18,25,0))}
+:root[data-theme="dark"] #sheet.account-editor-sheet .account-preview-avatar{background:var(--surface);border-color:var(--line)}
+:root[data-theme="dark"] #sheet.account-editor-sheet .account-form-card,
+:root[data-theme="dark"] #sheet.account-editor-sheet .acct-icon-panel,
+:root[data-theme="dark"] #sheet.account-editor-sheet .acct-icon-row,
+:root[data-theme="dark"] #sheet.account-editor-sheet .acct-chip,
+:root[data-theme="dark"] #sheet.account-editor-sheet .acct-chip:disabled{background:var(--surface);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] #sheet.account-editor-sheet .acct-chip.on{background:var(--accent-soft);border-color:rgba(110,147,255,.36);color:var(--accent)}
+:root[data-theme="dark"] #sheet.account-editor-sheet .acct-chip:disabled{color:var(--hint);opacity:.5}
+:root[data-theme="dark"] #sheet.account-editor-sheet .acct-icon-row+.acct-icon-row{border-top-color:var(--line)}
+:root[data-theme="dark"] #sheet.account-editor-sheet .acct-icon-row:active,
+:root[data-theme="dark"] .acct-inst-row:active,
+:root[data-theme="dark"] .acct-lib-card:active{background:rgba(255,255,255,.05)}
+:root[data-theme="dark"] .acct-lib-card,
+:root[data-theme="dark"] .acct-group-list,
+:root[data-theme="dark"] .acct-inst-row{background:var(--surface);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .acct-logo{background:var(--surface)}
+:root[data-theme="dark"] .acct-count,
+:root[data-theme="dark"] .acct-lib-hint{color:var(--muted)}
+:root[data-theme="dark"] .acct-chev,
+:root[data-theme="dark"] .acct-inst-row .acct-chev{color:var(--hint)}
+
+/* 12.6 手动记账面板 */
+:root[data-theme="dark"] #manual-panel #manual .entry-tabs button.active{background:var(--accent);color:#fff;box-shadow:none}
+:root[data-theme="dark"] #manual-panel #manual .category-choice:not(.active)>span,
+:root[data-theme="dark"] #manual-panel #manual .category-choice.category-gear:not(.active)>span{background:#232B3A;color:#A9B3C4}
+:root[data-theme="dark"] #manual-panel #manual .category-choice.active>span{background:var(--accent);color:#fff}
+:root[data-theme="dark"] #manual-panel #manual .subcategory-choice:not(.active) .sub-disc{background:#2A3342;color:#B4BECE}
+:root[data-theme="dark"] #manual-panel #manual .subcategory-choice.active .sub-disc{background:var(--accent);color:#fff}
+:root[data-theme="dark"] #manual-panel #manual .entry-keyboard>.entry-again:active{background:#2A3342}
+:root[data-theme="dark"] #manual-panel #manual .manual-date>i:last-of-type,
+:root[data-theme="dark"] #manual-panel #manual #manual-account>i:last-child,
+:root[data-theme="dark"] #manual-panel #manual .entry-import .chevron{color:var(--hint)}
+:root[data-theme="dark"] #manual-panel #manual .manual-note{border-top-color:var(--line)}
+
+/* 12.7 分类管理 */
+:root[data-theme="dark"] .cm-seg button{background:var(--well);color:var(--muted)}
+:root[data-theme="dark"] .cm-seg button.active{background:var(--accent);color:#fff;box-shadow:none}
+:root[data-theme="dark"] .cm-row:active{background:rgba(255,255,255,.05)}
+:root[data-theme="dark"] .cm-more{color:var(--hint)}
+:root[data-theme="dark"] .cm-menu,
+:root[data-theme="dark"] .cm-dialog,
+:root[data-theme="dark"] .cm-editor-panel{background:var(--surface);border:1px solid var(--line);box-shadow:0 16px 40px rgba(0,0,0,.5)}
+:root[data-theme="dark"] .cm-menu-item{background:var(--well)}
+:root[data-theme="dark"] .cm-menu-item:active{background:#28313F}
+:root[data-theme="dark"] .cm-menu-item.cancel{background:transparent}
+:root[data-theme="dark"] .cm-menu-item.danger{background:rgba(232,120,106,.12);color:#F0927F}
+:root[data-theme="dark"] .cm-dialog-actions{border-top-color:var(--line)}
+:root[data-theme="dark"] .cm-field:focus-within,
+:root[data-theme="dark"] .cm-search:focus-within{background:#242D3C}
+:root[data-theme="dark"] .cm-icon-opt{color:var(--muted)}
+:root[data-theme="dark"] .cm-icon-opt.on{background:var(--accent);color:#fff}
+:root[data-theme="dark"] .cm-chip button{color:var(--hint)}
+
+/* 12.8 账单编辑面板与标签/报销 */
+:root[data-theme="dark"] .compact-record .confirm-card{background:var(--surface);border:1px solid var(--line)}
+:root[data-theme="dark"] .page-grip{background:#2C3646}
+:root[data-theme="dark"] .confirm-card .amount-field>span{color:var(--muted)}
+:root[data-theme="dark"] .record-chips button{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .record-chips #time-label{background:var(--well);color:var(--muted)}
+:root[data-theme="dark"] .editor-tools #delete-record{background:rgba(232,120,106,.10);border-color:rgba(232,120,106,.28);color:#F0927F}
+:root[data-theme="dark"] .editor-tools #raw-text-button{color:var(--muted)}
+:root[data-theme="dark"] .refund-summary{color:#9DB6FF}
+:root[data-theme="dark"] .refund-match{background:rgba(110,147,255,.14);color:#BCD0FF}
+:root[data-theme="dark"] .compact-record .scanner.has-preview,
+:root[data-theme="dark"] .scanner{background:var(--well)}
+:root[data-theme="dark"] .capture-attachment-copy b{color:var(--ink)}
+:root[data-theme="dark"] .capture-attachment-copy small{color:var(--muted)}
+:root[data-theme="dark"] .compact-record .capture-expand{color:var(--accent)}
+:root[data-theme="dark"] .capture-gallery-heading,
+:root[data-theme="dark"] .capture-caption,
+:root[data-theme="dark"] .capture-original,
+:root[data-theme="dark"] .capture-navigation>span{color:var(--muted)}
+:root[data-theme="dark"] .capture-thumbnails .history-image{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .capture-thumbnails .history-image:active{background:#28313F}
+:root[data-theme="dark"] .history-image.missing-image{background:var(--surface);color:var(--muted)}
+:root[data-theme="dark"] .history-image img{background:var(--surface)}
+:root[data-theme="dark"] .capture-navigation>button{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .bill-labels-editor,
+:root[data-theme="dark"] .bill-reimbursement-editor{color:var(--ink)}
+:root[data-theme="dark"] .bill-labels-editor>button,
+:root[data-theme="dark"] .label-options>button{background:var(--surface);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .label-options>button[aria-pressed=true]{background:rgba(110,147,255,.18);border-color:rgba(110,147,255,.4);color:#C9D7FF}
+:root[data-theme="dark"] .label-help,
+:root[data-theme="dark"] .new-label-form>label{color:var(--muted)}
+:root[data-theme="dark"] .reimbursement-segment{background:var(--well)}
+:root[data-theme="dark"] .reimbursement-segment>button{color:var(--muted)}
+:root[data-theme="dark"] .reimbursement-segment>button[aria-pressed=true]{background:var(--surface);color:var(--ink);box-shadow:none}
+:root[data-theme="dark"] .raw-text{color:var(--muted)}
+:root[data-theme="dark"] .month-input{background:var(--surface);color:var(--ink);border-color:var(--line)}
+
+/* 12.9 账本弹层、偏好设置、导出与周期账单 */
+:root[data-theme="dark"] #sheet .book-card.is-current{background:rgba(110,147,255,.14);border-color:rgba(110,147,255,.34)}
+:root[data-theme="dark"] #sheet .book-avatar{background:var(--surface);border-color:rgba(110,147,255,.22)}
+:root[data-theme="dark"] #sheet .book-state{background:var(--surface);color:var(--hint)}
+:root[data-theme="dark"] #sheet .book-delete{background:rgba(232,120,106,.14);color:#F0927F}
+:root[data-theme="dark"] #sheet .book-delete:active{background:rgba(232,120,106,.24)}
+:root[data-theme="dark"] #sheet .book-rename{background:var(--accent-soft);color:var(--accent)}
+:root[data-theme="dark"] #sheet .book-rename:active{background:rgba(110,147,255,.26)}
+:root[data-theme="dark"] #sheet .book-create{border-color:rgba(110,147,255,.28)}
+:root[data-theme="dark"] .recurring-remove{background:rgba(232,120,106,.14);color:#F0927F}
+:root[data-theme="dark"] .recurring-switch.off{background:#3A4457}
+:root[data-theme="dark"] .recurring-edit{background:var(--surface);color:var(--accent)}
+:root[data-theme="dark"] .export-format{background:var(--well)}
+:root[data-theme="dark"] .export-format:has(input:checked){background:rgba(110,147,255,.16)}
+:root[data-theme="dark"] .export-formats legend,
+:root[data-theme="dark"] .export-format small{color:var(--muted)}
+:root[data-theme="dark"] .change-undo:active{background:rgba(110,147,255,.26)}
+:root[data-theme="dark"] .change-row.tone-create .change-icon{background:rgba(103,199,160,.16);color:var(--income)}
+:root[data-theme="dark"] .change-row.tone-delete .change-icon{background:rgba(232,120,106,.16);color:#F0927F}
+
+/* --------------------------------------------------------------------------
+   13. 周期账单、转账、退款、统计结余与左滑退款样式
+   -------------------------------------------------------------------------- */
+.swipe-actions{position:absolute;right:0;top:0;bottom:0;display:flex;align-items:stretch;gap:6px;padding:8px 8px 8px 0;z-index:0}
+.swipe-row .swipe-delete,.swipe-row .swipe-refund{
+  position:relative;right:auto;top:auto;bottom:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;
+  width:72px;min-height:0;padding:0;border:0;border-radius:16px;color:#fff;font-size:11px;font-weight:600;
+  visibility:hidden;box-shadow:none;transition:transform .16s cubic-bezier(.22,1,.36,1);
+}
+.swipe-row .swipe-delete{background:#C9503C}
+.swipe-row .swipe-refund{background:#2F7A6A}
+.swipe-row.has-refund .swipe-delete,.swipe-row.has-refund .swipe-refund{flex:1 1 0;width:71px;min-width:71px}
+.swipe-row .swipe-delete:active,.swipe-row .swipe-refund:active{transform:scale(.96)}
+.swipe-open>.swipe-actions button,.swipe-dragging>.swipe-actions button{visibility:visible}
+.swipe-row .swipe-delete i,.swipe-row .swipe-refund i{font-size:17px}
+.swipe-row .swipe-delete:disabled{background:#667085;opacity:1}
+.swipe-open>.entry{transform:translateX(-80px)}
+.swipe-row.has-refund.swipe-open>.entry{transform:translateX(-156px)!important}
+:root[data-theme="dark"] .swipe-row .swipe-delete{background:#8E3A31}
+:root[data-theme="dark"] .swipe-row .swipe-refund{background:#2A6659}
+.tag.refunded{background:rgba(46,125,91,.12);color:var(--income)}
+
+.recurring-list{display:flex;flex-direction:column;gap:9px;margin:6px 0 12px}
+.recurring-row{display:flex;align-items:center;gap:10px;padding:11px 12px;border-radius:16px;background:var(--well);border:1px solid var(--line)}
+.recurring-row.is-paused{opacity:.62}
+.recurring-icon{flex:none;width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;background:var(--accent);color:#fff;font-size:14px}
+.recurring-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.recurring-head{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.recurring-head b{font-size:13.5px;color:var(--ink)}
+.recurring-head small{font-size:11px;color:var(--accent);background:var(--accent-soft);padding:1px 6px;border-radius:999px}
+.recurring-body p{margin:0;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.recurring-body>small{font-size:11px;color:var(--hint)}
+.recurring-actions{display:flex;align-items:center;gap:5px;flex:none}
+.recurring-actions button{min-height:30px;padding:0 7px;border-radius:9px;font-size:11px;font-weight:600}
+.recurring-switch{width:42px!important;height:24px;border-radius:12px!important;background:var(--accent);position:relative}
+.recurring-switch:after{content:"";position:absolute;right:3px;top:3px;width:18px;height:18px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.2)}
+.recurring-switch.off{background:#c6cbd4}
+.recurring-switch.off:after{right:auto;left:3px}
+.recurring-edit{background:var(--surface);color:var(--accent);border:1px solid var(--line)}
+.recurring-remove{background:#FBEAE7;color:#C9503C}
+.recurring-add{display:flex;align-items:center;justify-content:center;gap:7px;width:100%;min-height:44px;border-radius:14px;background:var(--accent);color:#fff;font-size:14px;font-weight:600}
+.recurring-form{display:flex;flex-direction:column}
+.recurring-form label{display:block;margin:12px 2px 0;font-size:12px;color:var(--muted)}
+.recurring-form input,.recurring-form select{display:block;width:100%;min-height:44px;margin-top:5px;padding:9px 12px;border-radius:12px;border:1px solid var(--line);background:var(--surface);color:var(--ink);font-size:14px}
+.recurring-form [role=alert]{color:#C9503C;font-size:12px;margin:8px 2px 0}
+.refund-modes{margin-top:10px}
+.refund-mode{display:flex;flex-direction:column;gap:2px;min-height:52px}
+.refund-mode b{font-size:12px}
+.rename-action{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:12px}
+.manual-transfer-form{display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+.transfer-account{display:flex;align-items:center;gap:9px;min-height:50px;padding:8px 12px;border-radius:13px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-align:left}
+.transfer-account span{display:flex;width:30px;height:30px;align-items:center;justify-content:center}
+.transfer-account b{flex:1;font-size:13px}
+.transfer-swap{align-self:center;width:34px;height:34px;border-radius:50%;background:var(--accent-soft);color:var(--accent);font-size:12px}
+.stats-range{display:flex;align-items:center;gap:5px;min-height:40px;padding:0 11px;border-radius:11px;background:var(--well);color:var(--ink);font-size:12px;font-weight:600}
+.stats-range i{font-size:10px;color:var(--muted)}
+
+/* 统计页顶部结余汇总卡：收入 / 支出 / 结余 */
+.stats-balance-card{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0;margin:0 0 12px;padding:13px 14px}
+.stats-balance-card>div{display:flex;flex-direction:column;gap:4px;min-width:0;padding:0 10px;border-left:1px solid var(--line)}
+.stats-balance-card>div:first-child{padding-left:0;border-left:0}
+.stats-balance-card span{font-size:11.5px;line-height:1.3;color:var(--muted)}
+.stats-balance-card strong{font-size:clamp(15px,4.6vw,20px);font-weight:700;line-height:1.25;color:var(--ink);font-variant-numeric:tabular-nums;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.stats-balance-card .stats-balance-income-cell strong{color:var(--income)}
+.stats-balance-card .stats-balance-expense-cell strong{color:var(--expense)}
+.stats-balance-card .stats-balance-net strong{color:var(--accent)}
+.stats-balance-card .stats-balance-net strong.negative{color:var(--expense)}
+.analysis-total.negative{color:var(--expense)}
+.change.negative{color:var(--expense)}
+.legend-balance{border-top:1px solid var(--line);margin-top:5px;padding-top:7px}
+.legend-balance .dot{background:transparent!important;border:1px solid var(--accent)}
+.legend-row span.negative{color:var(--expense)}
+
+/* 账本弹层：重命名按钮 */
+#sheet .book-rename{
+  flex:none;width:34px;height:34px;min-height:34px;padding:0;display:flex;align-items:center;justify-content:center;
+  border-radius:11px;background:var(--accent-soft);color:var(--accent);font-size:12px;border:0;box-shadow:none;
+}
+#sheet .book-rename:active{background:rgba(0,47,167,.16)}
+
+/* --------------------------------------------------------------------------
+   14. 深色主题：账本筛选、预算与账单详情面板（reference-record）
+   -------------------------------------------------------------------------- */
+:root[data-theme="dark"] .filter button{color:var(--muted)}
+:root[data-theme="dark"] .filter button.active{background:var(--accent);color:#fff}
+:root[data-theme="dark"] #monthly-budget .budget-status,
+:root[data-theme="dark"] #monthly-budget.budget-unset .budget-status{color:var(--muted)}
+:root[data-theme="dark"] #record-panel.reference-record-panel{background:var(--paper)}
+:root[data-theme="dark"] #record-panel.reference-record-panel .page-grip{background:#2C3646}
+:root[data-theme="dark"] #record-shade.reference-record-shade{background:rgba(0,0,0,.45)}
+:root[data-theme="dark"] #record-panel #import.reference-record{color:var(--ink)}
+:root[data-theme="dark"] .reference-record>.page-title button{color:var(--muted)}
+:root[data-theme="dark"] .reference-record .confirm-card{background:linear-gradient(135deg,#1D2638,#171C25)!important;border:1px solid var(--line);box-shadow:none}
+:root[data-theme="dark"] .reference-record .pending{background:rgba(110,147,255,.18);color:#BCD0FF}
+:root[data-theme="dark"] .reference-record .record-merchant-value{color:var(--ink)}
+:root[data-theme="dark"] .reference-record .record-value-shell>input{background:transparent!important;color:var(--ink)!important}
+:root[data-theme="dark"] .reference-record .record-value-shell:focus-within{box-shadow:inset 0 -2px 0 var(--accent)}
+:root[data-theme="dark"] .reference-record .amount-field{color:var(--ink)}
+:root[data-theme="dark"] .reference-record .refund-summary{color:#9DB6FF}
+:root[data-theme="dark"] .reference-record-fields{background:var(--surface);border:1px solid var(--line);box-shadow:none}
+:root[data-theme="dark"] .reference-record .reference-field>span,
+:root[data-theme="dark"] .reference-record #bill-reimbursement-editor>span,
+:root[data-theme="dark"] .reference-record .note-row{color:var(--muted)}
+:root[data-theme="dark"] .reference-record .reference-field>button{color:var(--ink)}
+:root[data-theme="dark"] .reference-record .record-select-surface{background:var(--well);color:var(--ink);border-color:var(--line);box-shadow:none}
+:root[data-theme="dark"] .reference-record #record-account .record-select-surface{background:linear-gradient(100deg,rgba(110,147,255,.16),var(--well) 40%)}
+:root[data-theme="dark"] .reference-record .record-select-surface>.record-line-icon:last-child{color:var(--hint)}
+:root[data-theme="dark"] .reference-record .record-select-surface>.fa-solid,
+:root[data-theme="dark"] .reference-record .record-select-surface>.record-wechat{color:var(--accent)}
+:root[data-theme="dark"] .reference-switch:before{background:#3A4457}
+:root[data-theme="dark"] .reference-switch[aria-checked=true]:before{background:var(--accent)}
+:root[data-theme="dark"] .reference-record #note{color:var(--ink);background:transparent}
+:root[data-theme="dark"] .reference-record #note::placeholder{color:var(--hint)}
+:root[data-theme="dark"] .reference-record .record-attachment{background:var(--surface);border:1px solid var(--line)}
+:root[data-theme="dark"] .reference-record #record-original{color:var(--muted)}
+:root[data-theme="dark"] .reference-record #record-original>.record-line-icon:last-child{color:var(--accent)}
+:root[data-theme="dark"] .reference-record .actions{background:var(--paper)}
+:root[data-theme="dark"] .reference-record .actions button{color:var(--ink)}
+:root[data-theme="dark"] .reference-record .actions .primary{background:var(--accent);color:#fff;box-shadow:none}
+:root[data-theme="dark"] .reference-record .actions .delete-action{background:rgba(232,120,106,.12);color:#F0927F;box-shadow:none}
+:root[data-theme="dark"] .reference-record button:focus-visible{outline-color:var(--accent)}
+:root[data-theme="dark"] #record-more #record-supplement{color:var(--muted)}
+:root[data-theme="dark"] .account-detail-row{background:var(--surface);color:var(--ink)}
+
+/* 深色主题：账单汇总（bill-report）表单与小票工具栏 */
+:root[data-theme="dark"] .bill-report-root,
+:root[data-theme="dark"] .report-form{color:var(--ink)}
+:root[data-theme="dark"] .report-intro,
+:root[data-theme="dark"] .report-form legend>span,
+:root[data-theme="dark"] .report-date-endpoint small,
+:root[data-theme="dark"] .report-filter-trigger small,
+:root[data-theme="dark"] .report-tag-hint,
+:root[data-theme="dark"] .report-no-tags,
+:root[data-theme="dark"] .report-scope,
+:root[data-theme="dark"] .report-save-status,
+:root[data-theme="dark"] #report-status{color:var(--muted)}
+:root[data-theme="dark"] .report-form legend{color:var(--ink)}
+:root[data-theme="dark"] .report-shortcuts{background:var(--well)}
+:root[data-theme="dark"] .report-shortcuts>button{color:var(--muted)}
+:root[data-theme="dark"] .report-shortcuts>button[aria-pressed=true]{background:var(--accent-soft);color:var(--accent);box-shadow:none}
+:root[data-theme="dark"] .report-date-range{background:var(--surface);border-color:var(--line);color:var(--ink)}
+:root[data-theme="dark"] .report-date-endpoint:focus-within{background:var(--well)}
+:root[data-theme="dark"] .report-date-link{border-top-color:var(--line)}
+:root[data-theme="dark"] .report-filter-trigger{background:var(--surface);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .report-filter-trigger>i{color:var(--hint)}
+:root[data-theme="dark"] .report-filter-panel{background:var(--surface);border-color:var(--line)}
+:root[data-theme="dark"] .report-filter-groups{background:var(--well);border-right-color:var(--line)}
+:root[data-theme="dark"] .report-filter-groups>button{color:var(--muted)}
+:root[data-theme="dark"] .report-filter-groups>button[aria-expanded=true]{background:rgba(110,147,255,.16);color:var(--accent)}
+:root[data-theme="dark"] .report-select-options button{color:var(--ink)}
+:root[data-theme="dark"] .report-select-options button[aria-pressed=true]{background:rgba(110,147,255,.16);color:var(--accent)}
+:root[data-theme="dark"] .report-filter-actions{background:var(--surface);border-top-color:var(--line)}
+:root[data-theme="dark"] .report-filter-actions>button{color:var(--muted)}
+:root[data-theme="dark"] .report-error{color:#F0927F}
+:root[data-theme="dark"] .report-footer,
+:root[data-theme="dark"] .report-fullscreen>.report-footer,
+:root[data-theme="dark"] #sheet .report-footer{background:var(--surface);border-top-color:var(--line)}
+:root[data-theme="dark"] .report-export-actions>button{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .report-more-rows{background:var(--well);color:var(--ink);border-color:var(--line)}
+:root[data-theme="dark"] .report-tag-match{border-top-color:var(--line)}
+:root[data-theme="dark"] .report-toolbar{color:var(--ink)}
+:root[data-theme="dark"] .report-toolbar button{background:var(--well);color:var(--ink)}
+:root[data-theme="dark"] .report-fullscreen{background:var(--page)}

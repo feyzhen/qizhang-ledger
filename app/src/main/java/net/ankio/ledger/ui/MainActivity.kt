@@ -181,9 +181,8 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(outer)
-        window.insetsController?.setSystemBarsAppearance(
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
-            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        val uiPrefs = getSharedPreferences("qizhang.ui", MODE_PRIVATE)
+        applyTheme(uiPrefs.getString("theme", "system") ?: "system")
         outer.requestApplyInsets()
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { handleBack() }
         requestFeedbackPermission()
@@ -247,6 +246,19 @@ class MainActivity : Activity() {
         }
     }
 
+    internal fun applyTheme(mode: String) {
+        val dark = mode == "dark" || (mode == "system" && resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
+        val background = if (dark) Color.rgb(14, 18, 25) else Color.rgb(248, 250, 252)
+        if (::pageHost.isInitialized) pageHost.setBackgroundColor(background)
+        if (::webView.isInitialized) webView.setBackgroundColor(background)
+        window.statusBarColor = background
+        window.navigationBarColor = background
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val flags = if (dark) 0 else WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+            window.insetsController?.setSystemBarsAppearance(flags, WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS)
+        }
+    }
+
     private fun missing() = WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     fun refresh() {
         // Capture continues in the background; rebuild the WebView only when it is visible.
@@ -287,6 +299,7 @@ class MainActivity : Activity() {
     }
     override fun onResume() {
         super.onResume()
+        uiScope.launch { ledger.generateRecurring() }
         // Restore a previously enabled listener after an update/process stop. No new consent.
         captureRestoreResumed=true;restoreEnabledCapture(++captureRestoreEpoch)
         if(ledger.executionLog.active())ledger.executionLog.event("system","permissions","activity_resumed",net.ankio.ledger.data.RecognitionDiagnostics.permissions(ledger))

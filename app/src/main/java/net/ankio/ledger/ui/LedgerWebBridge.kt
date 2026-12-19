@@ -1,5 +1,6 @@
 package net.ankio.ledger.ui
 
+import net.ankio.ledger.data.*
 import android.webkit.JavascriptInterface
 import net.ankio.ledger.BuildConfig
 import net.ankio.ledger.capture.ChannelSettings
@@ -284,6 +285,21 @@ class LedgerWebBridge(private val activity: MainActivity) {
     } catch(_:Exception) { failure("统计读取失败，请重试").toString() }
 
     @JavascriptInterface
+    fun statisticsRange(start: Long, end: Long, reimbursement: String): String = try {
+        synchronized(app.store) {
+            val span = end - start
+            JSONObject().put("ok", true).put("summary", LedgerReadView(app.store).summaryRange(start, end, start - span, start, reimbursement))
+                .put("revision", app.revision.value.toString()).toString()
+        }
+    } catch (_: Exception) { failure("区间统计读取失败，请重试").toString() }
+
+    @JavascriptInterface
+    fun statisticsRangeRecords(start: Long, end: Long, category: String, direction: String, offset: Int, reimbursement: String): String = try {
+        checkInput(category.length <= 1024, "分类无效")
+        LedgerReadView(app.store).recordsRange(start, end, category, direction, offset, 200, reimbursement).put("ok", true).toString()
+    } catch (_: Exception) { failure("分类明细读取失败").toString() }
+
+    @JavascriptInterface
     fun statisticsRecords(month:String,category:String,direction:String,offset:Int,reimbursement:String):String = try {
         checkInput(category.length<=1024,"分类无效")
         LedgerReadView(app.store).records(month,offset=offset,direction=direction,category=category,reimbursement=reimbursement,statistical=true).put("ok",true).toString()
@@ -391,6 +407,30 @@ class LedgerWebBridge(private val activity: MainActivity) {
     } catch (error: Exception) {
         failure(error.message ?: "退款关联失败，请重新核对原账单").toString()
     }
+
+    @JavascriptInterface
+    fun renameRecord(id: Long, name: String): String = try {
+        checkInput(id in 1..MAX_SAFE_INTEGER && name.length <= 120, "账单名称无效")
+        val updated = synchronized(app.store) { app.store.renameRecord(id, name) }
+        app.changed()
+        JSONObject().put("ok", true).put("name", updated.bill.merchant).toString()
+    } catch (error: Exception) { failure(error.message ?: "重命名失败").toString() }
+
+    @JavascriptInterface
+    fun markRefund(id: Long, json: String): String = try {
+        checkInput(id in 1..MAX_SAFE_INTEGER && json.length <= MAX_INPUT_LENGTH, "退款信息无效")
+        val input = JSONObject(json)
+        val amount = when (val raw = input.get("amount")) {
+            is String -> Money.parseCents(raw.trim()) ?: throw InvalidInput("请输入有效退款金额")
+            is Int, is Long -> (raw as Number).toLong()
+            else -> throw InvalidInput("请输入有效退款金额")
+        }
+        val at = integer(input, "at", 1, MAX_TIME)
+        val note = string(input, "note", 500)
+        val updated = synchronized(app.store) { app.store.markRefund(id, amount, at, note) }
+        app.changed()
+        JSONObject().put("ok", true).put("amountCents", updated.bill.amountCents ?: 0).toString()
+    } catch (error: Exception) { failure(error.message ?: "标记退款失败").toString() }
 
     @JavascriptInterface
     fun delete(id: Long): String = try {
@@ -772,6 +812,29 @@ class LedgerWebBridge(private val activity: MainActivity) {
 
     /** Short tactile confirmation for keypad / switches / navigation; follows system haptic settings. */
     @JavascriptInterface
+    fun uiPreferences(): String = try {
+        val prefs = activity.getSharedPreferences("qizhang.ui", android.content.Context.MODE_PRIVATE)
+        JSONObject().put("ok", true)
+            .put("theme", prefs.getString("theme", "system") ?: "system")
+            .put("defaultPage", prefs.getString("defaultPage", "ledger") ?: "ledger").toString()
+    } catch (_: Exception) { failure("偏好读取失败").toString() }
+
+    @JavascriptInterface
+    fun setUiPreference(key: String, value: String): String = try {
+        checkInput(key in setOf("theme", "defaultPage"), "偏好项无效")
+        checkInput(value.length <= 32, "偏好值无效")
+        if (key == "theme") checkInput(value in setOf("system", "light", "dark"), "主题无效")
+        else checkInput(value in setOf("ledger", "stats", "assets", "settings"), "默认页面无效")
+        activity.getSharedPreferences("qizhang.ui", android.content.Context.MODE_PRIVATE).edit().putString(key, value).apply()
+        JSONObject().put("ok", true).toString()
+    } catch (error: Exception) { failure(error.message ?: "偏好保存失败").toString() }
+
+    @JavascriptInterface
+    fun setTheme(mode: String) {
+        if (mode in setOf("system", "light", "dark")) onMain { activity.applyTheme(mode) }
+    }
+
+    @JavascriptInterface
     fun haptic(kind: String): Boolean = try {
         activity.runOnUiThread {
             val view=activity.window?.decorView ?: return@runOnUiThread
@@ -816,6 +879,56 @@ class LedgerWebBridge(private val activity: MainActivity) {
         checkInput(id.length in 1..64, "账本标识无效")
         app.deleteBook(id).toString()
     } catch (error: Exception) { failure(error.message ?: "删除账本失败").toString() }
+
+    @JavascriptInterface
+    fun renameBook(id: String, name: String): String = try {
+        checkInput(id.length in 1..64 && name.length <= 80, "账本名称无效")
+        app.renameBook(id, name).toString()
+    } catch (error: Exception) { failure(error.message ?: "重命名账本失败").toString() }
+
+    @JavascriptInterface
+    fun recurring(): String = try { RecurringBills(app.store).json().toString() } catch (error: Exception) { failure(error.message ?: "周期账单读取失败").toString() }
+
+    @JavascriptInterface
+    fun recurringSave(json: String): String = try {
+        checkInput(json.length <= MAX_INPUT_LENGTH, "周期账单数据过大")
+        val input = JSONObject(json)
+        val cents = Money.parseCents(string(input, "amount", 32).trim()) ?: throw InvalidInput("请输入有效金额")
+        val direction = string(input, "direction", 16)
+        val cycle = string(input, "cycle", 16)
+        val accountUid = if (input.isNull("accountUid")) null else string(input, "accountUid", 36)
+        val toAccountUid = if (input.isNull("toAccountUid")) null else string(input, "toAccountUid", 36)
+        val startAt = integer(input, "startAt", 1, MAX_TIME)
+        val rule = RecurringBills(app.store).save(RecurringRule(
+            uid = if (input.isNull("uid")) java.util.UUID.randomUUID().toString() else string(input, "uid", 36),
+            direction = direction, amountCents = cents,
+            merchant = string(input, "merchant", 120), category = string(input, "category", 64),
+            note = string(input, "note", 500), accountUid = accountUid, toAccountUid = toAccountUid,
+            cycle = cycle, startAt = startAt, nextAt = startAt,
+            active = if (input.has("active")) input.getBoolean("active") else true,
+            createdAt = if (input.isNull("createdAt")) System.currentTimeMillis() else integer(input, "createdAt", 1, MAX_TIME)))
+        app.changed()
+        JSONObject().put("ok", true).put("uid", rule.uid).toString()
+    } catch (error: Exception) { failure(error.message ?: "周期账单保存失败").toString() }
+
+    @JavascriptInterface
+    fun recurringSetActive(uid: String, active: Boolean): String = try {
+        checkInput(uid.length == 36, "周期账单标识无效")
+        RecurringBills(app.store).setActive(uid, active); app.changed()
+        JSONObject().put("ok", true).toString()
+    } catch (error: Exception) { failure(error.message ?: "操作失败").toString() }
+
+    @JavascriptInterface
+    fun recurringDelete(uid: String): String = try {
+        checkInput(uid.length == 36, "周期账单标识无效")
+        RecurringBills(app.store).delete(uid); app.changed()
+        JSONObject().put("ok", true).toString()
+    } catch (error: Exception) { failure(error.message ?: "删除周期账单失败").toString() }
+
+    @JavascriptInterface
+    fun recurringGenerate(): String = try {
+        JSONObject().put("ok", true).put("created", app.generateRecurring()).toString()
+    } catch (error: Exception) { failure(error.message ?: "生成周期账单失败").toString() }
 
     @JavascriptInterface
     fun changeLog(): String = try {
