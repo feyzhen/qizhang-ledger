@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_brand">¥ 柒账</string>
+    <string name="widget_summary_white">记账小结 · 白</string>
+    <string name="widget_summary_black">记账小结 · 黑</string>
+    <string name="widget_standard_white">标准结余 · 白</string>
+    <string name="widget_standard_black">标准结余 · 黑</string>
+    <string name="widget_strip_white">今日概览 · 白</string>
+    <string name="widget_strip_black">今日概览 · 黑</string>
+    <string name="widget_chart_white">月度图表 · 白</string>
+    <string name="widget_chart_black">月度图表 · 黑</string>
+    <string name="widget_calendar_white">月历 · 白</string>
+    <string name="widget_calendar_black">月历 · 黑</string>
+    <string name="widget_quick_white">快捷记账 · 白</string>
+    <string name="widget_quick_black">快捷记账 · 黑</string>
+    <string name="widget_summary_desc">本月收入与本月支出，提供白、黑两套配色</string>
+    <string name="widget_standard_desc">本月结余、收入与支出，提供白、黑两套配色</string>
+    <string name="widget_strip_desc">今日支出、本月收入与本月结余，提供白、黑两套配色</string>
+    <string name="widget_chart_desc">本月支出每日走势图，提供白、黑两套配色</string>
+    <string name="widget_calendar_desc">本月日历与每日收支净额，提供白、黑两套配色</string>
+    <string name="widget_quick_desc">记账、统计、搜索、资产四个快捷入口，提供白、黑两套配色</string>
+    <string name="widget_calendar_day_desc">日历格</string>
+    <string name="widget_preview_label">小组件预览</string>
+</resources>
