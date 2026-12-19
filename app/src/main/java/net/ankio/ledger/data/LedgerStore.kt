@@ -696,14 +696,14 @@ class LedgerStore(context: Context, private val name: String = "ledger.db", priv
     }
 
     /** Category-only edit from the recognition overlay; keeps amounts, tags, account and provenance. */
-    @Synchronized fun setRecordCategory(id:Long,uid:String,category:String):LedgerRecord {
+    @Synchronized fun setRecordCategory(id:Long,uid:String,category:String,log:Boolean=true):LedgerRecord {
         val clean=category.trim().take(64).ifEmpty { "其他" }
         val record=requireNotNull(get(id)) { "账单已不存在" }
         require(record.uid==uid && record.state==RecordState.POSTED) { "账单已变更，请重新打开" }
         check(writableDatabase.update("records",ContentValues().apply { put("category",clean) },
             "id=? AND uid=? AND NOT EXISTS(SELECT 1 FROM record_deletions d WHERE d.record_id=records.id)",arrayOf(id.toString(),uid))==1) { "账单已变更，请重新打开" }
         val updated=requireNotNull(get(id))
-        logChange("修改分类","修改分类：${record.bill.category} → $clean",changeUndoEdit(record))
+        if(log)logChange("修改分类","修改分类：${record.bill.category} → $clean",changeUndoEdit(record))
         return updated
     }
 

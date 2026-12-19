@@ -45,7 +45,7 @@ internal class ResultAccountPanel(private val context:Context) {
                 orientation=LinearLayout.HORIZONTAL;gravity=Gravity.CENTER_VERTICAL;isSelected=chosen
                 minimumHeight=colors.dp(40)
                 isFocusable=true;isClickable=true
-                background=colors.ripple(if(chosen)android.graphics.drawable.InsetDrawable(colors.background(if(colors.dark)0xff36594f.toInt() else 0xffe4f6ef.toInt(),12),0,colors.dp(2),0,colors.dp(2)) else null)
+                background=colors.ripple(if(chosen)android.graphics.drawable.InsetDrawable(colors.background(colors.selected,12),0,colors.dp(2),0,colors.dp(2)) else null)
                 setPadding(colors.dp(6),0,colors.dp(6),0)
                 contentDescription="$name，$detail"+if(chosen)"，当前账户" else ""
                 tag="account-option:$name"
@@ -58,7 +58,7 @@ internal class ResultAccountPanel(private val context:Context) {
                     }
                 }
             }
-            button.addView(colors.accountGlyph(accounts.firstOrNull {it.uid==uid}?.kind?:"custom"),LinearLayout.LayoutParams(colors.dp(18),colors.dp(18)).apply {rightMargin=colors.dp(6)})
+            button.addView(colors.accountGlyph(accounts.firstOrNull {it.uid==uid}),LinearLayout.LayoutParams(colors.dp(20),colors.dp(20)).apply {rightMargin=colors.dp(6)})
             val labels=LinearLayout(context).apply {orientation=LinearLayout.VERTICAL;importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS}
             labels.addView(colors.text(name,13,chosen).apply {includeFontPadding=false;setSingleLine();ellipsize=android.text.TextUtils.TruncateAt.MIDDLE;tag="account-name:$name"})
             button.addView(labels,LinearLayout.LayoutParams(0,-2,1f))
@@ -90,15 +90,19 @@ internal class ResultAccountPanel(private val context:Context) {
 /** Mint result palette, with a quiet dark scheme for night use. */
 internal class ResultColors(private val context:Context) {
     val dark=context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK==Configuration.UI_MODE_NIGHT_YES
-    val surface=if(dark)0xff202522.toInt() else Color.WHITE
-    val ink=if(dark)0xfff5f7f5.toInt() else 0xff18222b.toInt()
-    val secondary=if(dark)0xffb5c0bb.toInt() else 0xff63717a.toInt()
-    val primary=if(dark)0xff57d7b0.toInt() else 0xff36cda3.toInt()
+    val surface=if(dark)0xff171C25.toInt() else Color.WHITE
+    val ink=if(dark)0xffE8EBF2.toInt() else 0xff0F172A.toInt()
+    val secondary=if(dark)0xff9AA7C7.toInt() else 0xff606B8A.toInt()
+    val primary=if(dark)0xff6E93FF.toInt() else 0xff002FA7.toInt()
     val mint=primary
-    val control=if(dark)0xff38524b.toInt() else 0xffdcefea.toInt()
-    val error=if(dark)0xffffb4ab.toInt() else 0xffa82424.toInt()
+    val well=if(dark)0xff1E2430.toInt() else 0xffF2F6F7.toInt()
+    val line=if(dark)0xff2B3446.toInt() else 0xffE5EDF7.toInt()
+    val selected=if(dark)0xff1E335C.toInt() else 0xffE8F0FF.toInt()
+    val control=if(dark)0xff2A3448.toInt() else 0xffE4ECFF.toInt()
+    val error=if(dark)0xffE88878.toInt() else 0xffC9503C.toInt()
     fun dp(value:Int)=(value*context.resources.displayMetrics.density).toInt()
     fun background(color:Int,radius:Int)=GradientDrawable().apply {setColor(color);cornerRadius=dp(radius).toFloat()}
+    fun circle(color:Int)=GradientDrawable().apply {shape=GradientDrawable.OVAL;setColor(color)}
     fun text(value:String,size:Int,bold:Boolean=false)=TextView(context).apply {
         text=value;textSize=size.toFloat();setTextColor(ink)
         if(bold)setTypeface(typeface,Typeface.BOLD)
@@ -125,15 +129,38 @@ internal class ResultColors(private val context:Context) {
         };trackTintList=null;thumbTintList=null;isChecked=checked
     }
     fun accountGlyph(kind:String):View = View(context).apply {background=pictogram(kind);importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
-    fun pictogram(kind:String):Drawable {
-        // The same unmodified official source images are shared with the assets page.
+    fun accountGlyph(account:LedgerAccount?):View = View(context).apply {background=accountDrawable(account) ?: pictogram("custom");importantForAccessibility=View.IMPORTANT_FOR_ACCESSIBILITY_NO}
+    /** Real bank / wallet brand logo (or the uploaded custom icon) for an account row. */
+    fun accountDrawable(account:LedgerAccount?):Drawable? {
+        if(account==null)return null
+        val custom=account.icon.trim()
+        if(custom.startsWith("/account-icon/")) {
+            val data=net.ankio.ledger.data.AccountIconStore.read(context,custom.removePrefix("/account-icon/"))
+            if(data!=null) {
+                val bitmap=android.graphics.BitmapFactory.decodeByteArray(data.first,0,data.first.size)
+                if(bitmap!=null)return android.graphics.drawable.BitmapDrawable(context.resources,bitmap)
+            }
+        }
+        return brandLogo(account.kind)
+    }
+    private fun assetDrawable(path:String):Drawable? = runCatching {context.assets.open(path).use {android.graphics.drawable.Drawable.createFromStream(it,path)}}.getOrNull()
+    private val walletKinds=setOf("wechat","alipay","unionpay","jdpay","meituan","douyin","applepay","googlepay","paypal","mealcard","transit","stored")
+    private fun brandLogo(kind:String):Drawable? {
+        // Official payment / bank brand logos shared with the web assets page; SVG sources are pre-rasterized to PNG.
         if(kind=="wechat" || kind=="alipay") {
             val asset=if(kind=="alipay")"alipay-square.png" else "$kind.png"
-            context.assets.open("web/payment-brands/$asset").use {android.graphics.drawable.Drawable.createFromStream(it,kind)}?.let {return it}
+            assetDrawable("web/payment-brands/$asset")?.let{return it}
         }
         net.ankio.ledger.data.AccountBanks.entries.firstOrNull {it.kind==kind}?.let {bank ->
-            runCatching {context.assets.open("web/${bank.icon}").use {android.graphics.drawable.Drawable.createFromStream(it,bank.icon)}}.getOrNull()?.let {return it}
+            val base=bank.icon.substringAfterLast('/').substringBeforeLast('.')
+            assetDrawable("web/account-logos/$base.png")?.let{return it}
+            assetDrawable("web/${bank.icon}")?.let{return it}
         }
+        if(kind in walletKinds)assetDrawable("web/account-logos/$kind.png")?.let{return it}
+        return null
+    }
+    fun pictogram(kind:String):Drawable {
+        brandLogo(kind)?.let{return it}
         return object:Drawable() {
         val pen=Paint(Paint.ANTI_ALIAS_FLAG).apply {color=primary;style=Paint.Style.STROKE;strokeWidth=2f;strokeJoin=Paint.Join.ROUND}
         override fun draw(c:Canvas) {c.save();c.translate(bounds.left.toFloat(),bounds.top.toFloat())

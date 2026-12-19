@@ -21,7 +21,8 @@ object LedgerCsvImport {
     /** Supported external export formats. Keys match LedgerCsvExport.Format and the bridge argument. */
     private val formatNames = mapOf(
         "general" to "柒账通用 CSV", "qianji" to "钱迹 V10 模板",
-        "alipay" to "支付宝账单", "wechat" to "微信账单"
+        "alipay" to "支付宝账单", "wechat" to "微信账单",
+        "auto" to "其他记账软件（自动识别）"
     )
     private val alipayHeaderNames = setOf("交易时间","交易分类","交易对方","商品说明","收/支","金额","收/付款方式","交易状态","交易订单号","商家订单号")
     private val wechatHeaderNames = setOf("交易时间","交易类型","交易对方","商品","收/支","金额(元)","支付方式","当前状态","交易单号","商户单号")
@@ -49,7 +50,7 @@ object LedgerCsvImport {
             (header.size==general.size+2 && header.toSet()==(general+listOf("标签","需要报销")).toSet())
         val qi=header.size==qianji.size && header.toSet()==qianji.toSet()
         if(own || qi) {
-            require(expected.isEmpty() || expected=="general" || expected=="qianji") { "所选格式与文件不符：识别为${if(own)"柒账通用 CSV" else "钱迹 V10 模板"}" }
+            require(expected.isEmpty() || expected=="general" || expected=="qianji" || expected=="auto") { "所选格式与文件不符：识别为${if(own)"柒账通用 CSV" else "钱迹 V10 模板"}" }
             val records=mutableListOf<LedgerRecord>()
             val errors=mutableListOf<RowError>()
             val occurrences=mutableMapOf<String,Int>()
@@ -73,9 +74,19 @@ object LedgerCsvImport {
             }
             return Document(if(own)"柒账通用 CSV" else "钱迹 V10 模板",records,errors,rows.size-1)
         }
-        val detected=detectExternal(rows) ?: throw IllegalArgumentException("无法识别账单格式：请选择柒账通用 CSV、钱迹 V10 模板，或支付宝/微信导出的账单 CSV / xlsx")
-        val (key, headerIndex, headerRow)=detected
-        require(expected.isEmpty() || expected==key) { "所选格式与文件不符：识别为${formatNames[key]}" }
+        val external=detectExternal(rows)
+        if(external!=null) {
+            val key=external.first;val headerIndex=external.second;val headerRow=external.third
+            require(expected.isEmpty() || expected=="auto" || expected==key) { "所选格式与文件不符：识别为${formatNames[key]}" }
+            return parseExternal(rows,key,headerIndex,headerRow)
+        }
+        val generic=detectGeneric(rows)
+            ?: throw IllegalArgumentException("无法识别账单格式：请选择柒账通用 CSV、钱迹 V10 模板，或导入支付宝 / 微信及其他记账软件导出的 CSV / Excel")
+        require(expected.isEmpty() || expected=="auto") { "所选格式与文件不符：识别为${formatNames["auto"]}" }
+        return parseGeneric(rows,generic.second,generic.third)
+    }
+
+    private fun parseExternal(rows:List<List<String>>,key:String,headerIndex:Int,headerRow:List<String>):Document {
         val records=mutableListOf<LedgerRecord>()
         val errors=mutableListOf<RowError>()
         val occurrences=mutableMapOf<String,Int>()
@@ -140,6 +151,180 @@ object LedgerCsvImport {
             }
         }
         return Document(formatNames.getValue(key),records,errors,totalRows)
+    }
+
+    // ---- Generic third-party import: header aliases used by common ledger apps ----
+    private val timeAliases=listOf("交易时间","交易日期","时间","日期","记账时间","记账日期","消费时间","消费日期","付款时间","付款日期","创建时间","发生时间","日期时间","交易创建时间","time","date","datetime")
+    private val amountAliases=listOf("金额","金额(元)","交易金额","发生额","收支金额","总金额","金额(¥)","金额(￥)","amount","money")
+    private val directionAliases=listOf("收/支","收/付","收支","收支方向","资金方向","交易方向","收支类别","direction")
+    private val typeAliases=listOf("类型","交易类型","账单类型","交易类型名称")
+    private val categoryAliases=listOf("分类","交易分类","类别","账单分类","一级分类","分类名称","支出分类","收入分类","category")
+    private val subcategoryAliases=listOf("二级分类","子分类","子类别","二级类别","子分类名称","subcategory")
+    private val merchantAliases=listOf("交易对方","商户","商户名称","商户名","交易对象","对方","收/付款方","收付款方","对方名称","交易商户","商家","名称","payee","merchant")
+    private val itemAliases=listOf("商品","商品说明","商品名称","交易说明","摘要","物品","description","item")
+    private val noteAliases=listOf("备注","备注信息","说明","附言","便签","note","memo","remark")
+    private val statusAliases=listOf("交易状态","当前状态","状态","账单状态","status")
+    private val txnAliases=listOf("交易单号","交易订单号","订单号","交易号","流水号","订单编号","transactionid")
+
+    private fun normLabel(value:String):String=value.trim().lowercase(Locale.ROOT)
+        .replace("（","(").replace("）",")").replace(" ","").replace("　","")
+
+    private fun buildColumns(headerRow:List<String>):Map<String,Int> {
+        val columns=linkedMapOf<String,Int>()
+        headerRow.forEachIndexed { index,name -> val key=normLabel(name);if(key.isNotEmpty() && key !in columns)columns[key]=index }
+        return columns
+    }
+    private fun pickColumn(columns:Map<String,Int>,aliases:List<String>,skip:Set<Int> = emptySet()):Int=
+        aliases.asSequence().mapNotNull { columns[it] }.firstOrNull { it !in skip } ?: -1
+
+    private fun detectGeneric(rows:List<List<String>>):Triple<String,Int,List<String>>? {
+        var best:Triple<Int,Int,List<String>>?=null
+        for((index,row) in rows.take(40).withIndex()) {
+            val cells=row.map { it.trim() }
+            if(cells.count { it.isNotEmpty() }<3)continue
+            val columns=buildColumns(cells)
+            if(pickColumn(columns,timeAliases)<0 || pickColumn(columns,amountAliases)<0)continue
+            var score=4
+            if(pickColumn(columns,directionAliases)>=0 || pickColumn(columns,typeAliases)>=0)score+=2
+            if(pickColumn(columns,categoryAliases)>=0)score+=1
+            if(pickColumn(columns,merchantAliases)>=0)score+=1
+            if(pickColumn(columns,noteAliases)>=0 || pickColumn(columns,itemAliases)>=0)score+=1
+            if(pickColumn(columns,subcategoryAliases)>=0)score+=1
+            if(best==null || score>best!!.first)best=Triple(score,index,cells)
+        }
+        val chosen=best?:return null
+        return Triple("auto",chosen.second,chosen.third)
+    }
+
+    private fun genericDirection(value:String):Direction? {
+        val v=value.trim().lowercase(Locale.ROOT).replace(" ","")
+        if(v.isEmpty())return null
+        if(v.startsWith("不计") || v in setOf("转账","中性","内部转账","其他","/","-"))return null
+        return when {
+            v in setOf("支出","支","出","付款","消费","debit","expense","out") || v.startsWith("支出") -> Direction.EXPENSE
+            v in setOf("收入","收","入","收款","credit","income","in") || v.startsWith("收入") -> Direction.INCOME
+            else -> null
+        }
+    }
+
+    private data class SignedCents(val cents:Long,val sign:Int)
+
+    private fun signedMoney(value:String):SignedCents? {
+        var text=value.trim().replace("¥","").replace("￥","").replace(",","").replace(" ","").replace(" ","")
+        if(text.isEmpty())return null
+        var sign=0
+        while(text.isNotEmpty() && text[0] in "+-−＋－") {
+            sign=if(text[0]=='+' || text[0]=='＋')1 else -1
+            text=text.substring(1).trim()
+        }
+        if(!Regex("[0-9]+(?:\\.[0-9]{1,2})?").matches(text))return null
+        val cents=runCatching { money(text,true) }.getOrNull()?:return null
+        return SignedCents(cents,sign)
+    }
+
+    private fun flexibleDate(valueIn:String):Long {
+        val value=valueIn.trim().replace("年","-").replace("月","-").replace("日","").replace("T"," ").replace(Regex("\\.\\d+$"),"")
+        for(pattern in listOf("yyyy-M-d H:m:s","yyyy-M-d H:m","yyyy/M/d H:m:s","yyyy/M/d H:m","yyyy.M.d H:m:s","yyyy.M.d H:m","yyyy-M-d","yyyy/M/d","yyyy.M.d")) {
+            val format=SimpleDateFormat(pattern,Locale.ROOT).apply { isLenient=false }
+            val position=ParsePosition(0)
+            val parsed=format.parse(value,position)
+            if(parsed!=null && position.index==value.length && parsed.time in 1..4_102_444_800_000L)return parsed.time
+        }
+        throw IllegalArgumentException("交易时间格式不支持")
+    }
+
+    private fun genericCategory(rawMain:String,rawSub:String,direction:Direction,text:String):String {
+        val main=rawMain.trim().replace(Regex("\\s+")," ")
+        val sub=rawSub.trim().replace(Regex("\\s+")," ")
+        if(main.isNotEmpty()) {
+            val builtins=if(direction==Direction.INCOME) setOf("工资","奖金","礼物","退款","理财收益","报销入账","兼职外快","其他收入")
+                else setOf("餐饮","交通","购物","娱乐","居住","医疗","教育","服饰","日用","通讯","人情","其他")
+            val builtin=builtins.firstOrNull { main==it || (main.length>it.length && main.startsWith(it)) }
+            if(builtin!=null)return (if(sub.isEmpty())builtin else "$builtin / ${sub.take(20)}").take(64)
+            val keyword=categoryFor("$main $sub $text",direction,"generic")
+            val fallback=if(direction==Direction.INCOME)"其他收入" else "其他"
+            if(keyword!=fallback)return (if(sub.isEmpty())keyword else "$keyword / ${sub.take(20)}").take(64)
+            return (if(sub.isEmpty())main else "$main / $sub").take(64)
+        }
+        return categoryFor(text,direction,"generic")
+    }
+
+    private fun parseGeneric(rows:List<List<String>>,headerIndex:Int,headerRow:List<String>):Document {
+        val columns=buildColumns(headerRow)
+        val timeIndex=pickColumn(columns,timeAliases)
+        val amountIndex=pickColumn(columns,amountAliases)
+        var dirIndex=pickColumn(columns,directionAliases)
+        val typeIndex=if(dirIndex>=0) -1 else pickColumn(columns,typeAliases)
+        var catIndex=pickColumn(columns,categoryAliases)
+        val subIndex=pickColumn(columns,subcategoryAliases)
+        val merchantIndex=pickColumn(columns,merchantAliases)
+        var itemIndex=pickColumn(columns,itemAliases)
+        var noteIndex=pickColumn(columns,noteAliases)
+        if(itemIndex>=0 && itemIndex==noteIndex)noteIndex=-1
+        val statusIndex=pickColumn(columns,statusAliases)
+        val txnIndex=pickColumn(columns,txnAliases)
+
+        val dataRows=rows.drop(headerIndex+1).map { line -> line.map(String::trim) }.filter { row ->
+            row.any(String::isNotBlank) && row.count { it.isNotBlank() }>1 && !row[0].startsWith("---") && !row[0].startsWith("共") && !row[0].contains("合计") && !row[0].contains("小计")
+        }
+        val totalRows=dataRows.size
+        val signedConvention=dataRows.any { r -> val t=if(amountIndex in r.indices) r[amountIndex].trim() else ""; t.startsWith("-") || t.startsWith("−") || t.startsWith("－") }
+        if(dirIndex<0 && typeIndex>=0) {
+            val sample=dataRows.asSequence().map { it.getOrNull(typeIndex).orEmpty() }.filter { it.isNotBlank() }.take(25).toList()
+            if(sample.isNotEmpty()) {
+                val dirHits=sample.count { genericDirection(it)!=null || it.trim() in setOf("不计收支","转账","中性") }
+                if(dirHits*2>=sample.size)dirIndex=typeIndex
+                else if(catIndex<0)catIndex=typeIndex
+            } else if(catIndex<0)catIndex=typeIndex
+        }
+        val records=mutableListOf<LedgerRecord>()
+        val errors=mutableListOf<RowError>()
+        val occurrences=mutableMapOf<String,Int>()
+        for((offset,row) in dataRows.withIndex()) {
+            val lineNumber=headerIndex+2+offset
+            try {
+                fun cell(index:Int):String=if(index in row.indices) row[index] else ""
+                val timeText=cell(timeIndex)
+                val amountText=cell(amountIndex)
+                require(timeText.isNotEmpty()) { "缺少交易时间" }
+                val signed=signedMoney(amountText) ?: throw IllegalArgumentException("缺少或无法识别金额")
+                require(signed.cents>0) { "金额须大于零" }
+                val status=cell(statusIndex)
+                if(status.isNotEmpty() && Regex("关闭|失败|撤销|取消|未支付|等待|处理中|已过期|未成功").containsMatchIn(status))throw IllegalArgumentException("交易状态为「$status」，已跳过")
+                val directionText=cell(dirIndex)
+                val typeText=if(typeIndex>=0 && typeIndex!=dirIndex) cell(typeIndex) else ""
+                var resolved=genericDirection(directionText)
+                if(resolved==null)resolved=when(signed.sign) {
+                    -1 -> Direction.EXPENSE
+                    1 -> Direction.INCOME
+                    else -> genericDirection(typeText) ?: if(signedConvention) Direction.INCOME else null
+                }
+                val direction=resolved ?: throw IllegalArgumentException("无法判断收支方向")
+                val at=flexibleDate(excelDate(timeText))
+                val rawItem=cell(itemIndex).takeIf { it.isNotBlank() && it!="/" }.orEmpty()
+                val merchant=cell(merchantIndex).ifBlank { rawItem }.ifBlank { "未命名商户" }.take(120)
+                val item=if(rawItem==merchant)"" else rawItem
+                val remark=cell(noteIndex)
+                val note=buildList {
+                    if(item.isNotBlank())add(item)
+                    if(remark.isNotBlank() && remark!="/" && remark!=item && remark!=merchant)add(remark)
+                }.joinToString("；").take(500)
+                val rawCat=if(catIndex>=0) cell(catIndex) else ""
+                val rawSub=if(subIndex>=0) cell(subIndex) else ""
+                val category=genericCategory(rawCat,rawSub,direction,"$rawCat $rawSub $merchant $item $note")
+                val signature=row.joinToString("")
+                val occurrence=occurrences.getOrDefault(signature,0)
+                occurrences[signature]=occurrence+1
+                val uid=UUID.nameUUIDFromBytes(("auto-csv\u0000$signature\u0000$occurrence").toByteArray()).toString()
+                val transactionId=cell(txnIndex).take(160).ifBlank { null }
+                records.add(LedgerRecord(uid=uid,capture=Capture(Source.MANUAL,"csv:auto","",at),
+                    bill=ParsedBill(signed.cents,direction,merchant,category,at,transactionId,true,"",true),
+                    state=RecordState.POSTED,note=note))
+            } catch(error:IllegalArgumentException) {
+                errors.add(RowError(lineNumber,error.message ?: "字段无效"))
+            }
+        }
+        return Document(formatNames.getValue("auto"),records,errors,totalRows)
     }
 
     private fun isZip(bytes:ByteArray):Boolean = bytes.size>=4 && bytes[0]=='P'.code.toByte() && bytes[1]=='K'.code.toByte() &&
@@ -276,14 +461,20 @@ object LedgerCsvImport {
 
     /** Finds the official Alipay / WeChat bill header inside the preamble-wrapped exports. */
     private fun detectExternal(rows:List<List<String>>):Triple<String,Int,List<String>>? {
+        val alipayStrong=setOf("收/付款方式","交易状态","交易订单号","商家订单号")
+        val wechatStrong=setOf("交易类型","当前状态","交易单号","商户单号","支付方式")
         for((index,row) in rows.take(40).withIndex()) {
             val cells=row.map { it.trim() }
             val names=cells.filter { it.isNotEmpty() }.toSet()
             if("交易时间" !in names || "收/支" !in names)continue
-            val hasAmount=names.any { it=="金额" || it=="金额(元)" || it=="交易金额" || it=="发生额" }
-            if(!hasAmount)continue
-            val alipay=names.any { it in alipayHeaderNames && it!="交易时间" } || "交易订单号" in names || "交易分类" in names
-            val wechat=names.any { it in wechatHeaderNames && it!="交易时间" } || "当前状态" in names || "交易单号" in names
+            val alipayAmount=names.any { it=="金额" || it=="交易金额" || it=="发生额" }
+            val wechatAmount="金额(元)" in names
+            if(!alipayAmount && !wechatAmount)continue
+            // Require provider-specific columns: third-party exports often reuse 交易分类 / 金额(元) etc.
+            val alipay=alipayAmount && names.any { it in alipayStrong } &&
+                names.any { it in alipayHeaderNames && it!="交易时间" }
+            val wechat=wechatAmount && names.any { it in wechatStrong } &&
+                names.any { it in wechatHeaderNames && it!="交易时间" }
             if(alipay && !wechat)return Triple("alipay",index,cells)
             if(wechat && !alipay)return Triple("wechat",index,cells)
             if(alipay && wechat) {

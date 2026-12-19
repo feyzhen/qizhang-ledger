@@ -1474,7 +1474,12 @@ button{-webkit-tap-highlight-color:transparent}
 .refund-modes{margin-top:10px}
 .refund-mode{display:flex;flex-direction:column;gap:2px;min-height:52px}
 .refund-mode b{font-size:12px}
-.rename-action{width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:12px}
+.rename-action{display:inline-flex;align-items:center;justify-content:center;flex:none;width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border:0;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:12px;line-height:1}
+.form-row>button.rename-action{flex:none;width:30px;min-width:30px;height:30px;min-height:30px;padding:0;border:0;border-radius:9px;background:var(--accent-soft);color:var(--accent);font-size:12px;line-height:1}
+.rename-action i{display:block;font-size:12px;line-height:1}
+.reference-record .rename-action{margin-left:2px}
+.io-group-label{margin:12px 2px 4px;font-size:12px;font-weight:600;color:var(--muted);letter-spacing:.02em}
+.io-group-label:first-of-type{margin-top:2px}
 .manual-transfer-form{display:flex;flex-direction:column;gap:8px;padding:4px 2px}
 .transfer-account{display:flex;align-items:center;gap:9px;min-height:50px;padding:8px 12px;border-radius:13px;background:var(--surface);border:1px solid var(--line);color:var(--ink);text-align:left}
 .transfer-account span{display:flex;width:30px;height:30px;align-items:center;justify-content:center}

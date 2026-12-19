@@ -520,19 +520,32 @@ function deleteEntry(id,task=false){
  try{const result=JSON.parse(task?native.deleteTask(id):native.delete(id));if(!result.ok){notify(result.error||'删除失败');return}closeSheet();closeSwipeRows();viewKey='';refresh();if(page==='stats')drawStats();if(recordPanelOpen&&(task?draft?.recognitionTaskId===id:draft?.id===id))cancelEditor(true);if(!task&&result.expiresAt)showUndo({id,expiresAt:result.expiresAt});else notify('已删除')}catch(_){notify('删除失败，请重试')}
 }
 $('delete-record').onclick=()=>requestDelete(draft?.recognitionTaskId||draft?.id,!!draft?.recognitionTaskId);
-function showDataTools(){
- showSheet('账单与备份',`<button class="sheet-row" id="import-bills"><span><b>导入账单</b><small>柒账 CSV / 钱迹模板</small></span><span aria-hidden="true">›</span></button><button class="sheet-row" id="export-bills"><span><b>导出账单</b><small>通用 / 支付宝 / 微信 / 钱迹 CSV</small></span><span aria-hidden="true">›</span></button><button class="sheet-row" id="export-backup"><span><b>完整备份</b><small>ZIP · 含截图与账户</small></span><span aria-hidden="true">›</span></button><button class="sheet-row" id="restore-backup"><span><b>恢复备份</b><small>ZIP / 旧版 JSON</small></span><span aria-hidden="true">›</span></button>`);
- $('import-bills').onclick=()=>{closeSheet();native?.importBills?.('')};
- $('export-bills').onclick=showBillExport;
- $('export-backup').onclick=()=>{closeSheet();native?.backup('export')};
- $('restore-backup').onclick=()=>{closeSheet();native?.backup('restore')};
-}
 function showBillImportExport(){
- showSheet('账单导入导出',`<p class="sheet-copy">支持支付宝 / 微信官方账单 xlsx、CSV，导入前可预览，自动跳过重复。</p><button class="sheet-row" id="import-alipay"><span><b>导入支付宝账单</b><small>支付宝导出的账单明细 xlsx 或 CSV</small></span><span aria-hidden="true">›</span></button><button class="sheet-row" id="import-wechat"><span><b>导入微信账单</b><small>微信支付导出的账单明细 xlsx 或 CSV</small></span><span aria-hidden="true">›</span></button><button class="sheet-row" id="export-alipay"><span><b>导出为支付宝格式</b><small>交易时间 / 交易分类 / 收/支 / 金额等官方列（CSV）</small></span><span aria-hidden="true">›</span></button><button class="sheet-row" id="export-wechat"><span><b>导出为微信格式</b><small>交易时间 / 交易类型 / 收/支 / 金额(元)等官方列（CSV）</small></span><span aria-hidden="true">›</span></button>`);
- $('import-alipay').onclick=()=>{if(!native?.importBills){notify('请在 Android 应用中导入');return}closeSheet();native.importBills('alipay')};
- $('import-wechat').onclick=()=>{if(!native?.importBills){notify('请在 Android 应用中导入');return}closeSheet();native.importBills('wechat')};
- $('export-alipay').onclick=()=>{if(!native?.exportBills){notify('请在 Android 应用中导出');return}closeSheet();native.exportBills('alipay')};
- $('export-wechat').onclick=()=>{if(!native?.exportBills){notify('请在 Android 应用中导出');return}closeSheet();native.exportBills('wechat')};
+ const item=(id,title,sub)=>`<button class="sheet-row" id="${id}" type="button"><span><b>${title}</b><small>${sub}</small></span><span aria-hidden="true">›</span></button>`;
+ showSheet('账单导入与导出',
+  `<p class="sheet-copy">支持支付宝、微信官方账单，钱迹 V10 模板，以及随手记、鲨鱼记账、一木记账、喵喵记账等其他记账软件导出的 CSV / Excel；导入前可预览，自动跳过重复。</p>`+
+  `<div class="io-group-label">导入账单</div>`+
+  item('import-alipay','导入支付宝账单','支付宝导出的账单明细 xlsx 或 CSV')+
+  item('import-wechat','导入微信账单','微信支付导出的账单明细 xlsx 或 CSV')+
+  item('import-qianji','导入钱迹模板','钱迹 V10 模板 CSV，保留商户与交易订单号')+
+  item('import-auto','导入其他记账软件','按表头自动识别列名，支持常见记账软件导出的 CSV / Excel')+
+  `<div class="io-group-label">导出账单</div>`+
+  item('export-general','导出通用 CSV','保留商户、订单号、备注、退款与周期明细')+
+  item('export-alipay','导出支付宝格式','交易时间 / 交易分类 / 收/支 / 金额等官方列（CSV）')+
+  item('export-wechat','导出微信格式','交易时间 / 交易类型 / 收/支 / 金额(元)等官方列（CSV）')+
+  item('export-qianji','导出钱迹模板','按钱迹官方模板整理，可直接导入钱迹（CSV）'));
+ const importFormat={'import-alipay':'alipay','import-wechat':'wechat','import-qianji':'qianji','import-auto':'auto'};
+ Object.entries(importFormat).forEach(([id,format])=>{ $(id).onclick=()=>{ if(!native?.importBills){notify('请在 Android 应用中导入');return} closeSheet(); native.importBills(format); }; });
+ const exportFormat={'export-general':'general','export-alipay':'alipay','export-wechat':'wechat','export-qianji':'qianji'};
+ Object.entries(exportFormat).forEach(([id,format])=>{ $(id).onclick=()=>{ if(!native?.exportBills){notify('请在 Android 应用中导出');return} closeSheet(); native.exportBills(format); }; });
+}
+function showBackupRestore(){
+ showSheet('备份与恢复',
+  `<p class="sheet-copy">完整备份会保存全部账本的账单、账户、分类、截图与周期规则；恢复将覆盖当前数据，建议先导出备份。</p>`+
+  `<button class="sheet-row" id="export-backup" type="button"><span><b>完整备份</b><small>ZIP · 含截图、账户与周期规则</small></span><span aria-hidden="true">›</span></button>`+
+  `<button class="sheet-row" id="restore-backup" type="button"><span><b>恢复备份</b><small>ZIP / 旧版 JSON · 覆盖当前数据</small></span><span aria-hidden="true">›</span></button>`);
+ $('export-backup').onclick=()=>{ if(!native?.backup){notify('请在 Android 应用中备份');return} closeSheet(); native.backup('export'); };
+ $('restore-backup').onclick=()=>{ if(!native?.backup){notify('请在 Android 应用中恢复备份');return} closeSheet(); native.backup('restore'); };
 }
 function showPreferences(){
  const rows=[
@@ -571,8 +584,8 @@ function openDiagnostics(){
 }
 function confirmClearBills(){
  if(!native?.clearBills){notify('请在 Android 应用中清空账单');return}
- showSheet('清空全部账单',`<p class="sheet-copy">将删除全部账单流水，资金账户、分类与设置会保留。此操作不可撤销，建议先做一次完整备份。</p><button type="button" class="sheet-row" id="clear-backup"><span><b>先导出完整备份</b><small>前往「账单与备份」导出 ZIP</small></span><span aria-hidden="true">›</span></button><button type="button" class="sheet-row sheet-row-danger" id="clear-continue"><span><b>我已了解，继续</b><small>下一步需要再次确认</small></span><span aria-hidden="true">›</span></button>`);
- $('clear-backup').onclick=()=>{closeSheet();showDataTools()};
+ showSheet('清空全部账单',`<p class="sheet-copy">将删除全部账单流水，资金账户、分类与设置会保留。此操作不可撤销，建议先做一次完整备份。</p><button type="button" class="sheet-row" id="clear-backup"><span><b>先导出完整备份</b><small>前往「备份与恢复」导出 ZIP</small></span><span aria-hidden="true">›</span></button><button type="button" class="sheet-row sheet-row-danger" id="clear-continue"><span><b>我已了解，继续</b><small>下一步需要再次确认</small></span><span aria-hidden="true">›</span></button>`);
+ $('clear-backup').onclick=()=>{closeSheet();showBackupRestore()};
  $('clear-continue').onclick=()=>{
   showSheet('再次确认',`<p class="sheet-copy">删除后无法恢复，确定要永久清空全部账单吗？</p><div class="sheet-actions"><button type="button" onclick="closeSheet()">取消</button><button type="button" class="danger" id="clear-forever">永久清空全部账单</button></div>`);
   $('clear-forever').onclick=()=>{
@@ -584,16 +597,7 @@ function confirmClearBills(){
   };
  };
 }
-function showBillExport(){
- const count=ledgerView?.summary?.postedCount??records.filter(r=>r.state==='POSTED').length;
- showSheet('导出全部账单',`<p class="sheet-copy export-scope">所有月份 · 全部已入账收支，共 ${count} 笔</p><fieldset class="export-formats"><legend>选择格式</legend><label class="export-format"><input type="radio" name="export-format" value="general" checked/><span><b>通用账单 CSV</b><small>保留商户、订单号、备注及退款金额</small></span></label><label class="export-format"><input type="radio" name="export-format" value="qianji"/><span><b>钱迹导入模板</b><small>按钱迹官方模板整理，商户保留在备注</small></span></label></fieldset><p class="sheet-copy export-hint">可用 Excel / WPS 打开。金额为最终入账金额；截图请使用完整备份保存。</p><div class="sheet-actions"><button type="button" id="export-return">返回</button><button type="button" class="primary" id="export-start">选择保存位置</button></div>`);
- $('export-return').onclick=showDataTools;
- const formatChoices=document.querySelectorAll('input[name="export-format"]');
- const syncFormat=()=>formatChoices.forEach(input=>input.closest('.export-format').classList.toggle('is-selected',input.checked));
- formatChoices.forEach(input=>input.addEventListener('change',syncFormat));syncFormat();
- $('export-start').onclick=()=>{if(!native?.exportBills){notify('请在 Android 应用中导出');return}const format=document.querySelector('input[name="export-format"]:checked').value;closeSheet();native.exportBills(format)};
-}
-$('backup').onclick=showDataTools;
+
 document.querySelectorAll('[data-payment-app]').forEach(button=>button.onclick=()=>{if(!native?.setPaymentApplication){notify('请在 Android 应用中设置支付自动识别');return}native.setPaymentApplication(button.dataset.paymentApp,button.getAttribute('aria-checked')!=='true');});
 document.querySelectorAll('[data-channel-info]').forEach(b=>b.onclick=()=>{const key=b.dataset.channelInfo,state=channels[key]||{};if(key==='ocr'&&state.enabled&&captureHealth.enabled&&!captureHealth.ready&&native?.repairCapture){native.repairCapture();return}if(key==='ocr'&&state.enabled&&native?.shakeStatus){native.shakeStatus();return}if(!state.enabled&&state.permitted)revokeChannel(key);else setChannel(key,!state.enabled)});
 document.querySelector('.scanner').onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();viewOrPickImage()}};
