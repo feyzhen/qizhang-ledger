@@ -532,18 +532,19 @@ $('delete-record').onclick=()=>requestDelete(draft?.recognitionTaskId||draft?.id
 function showBillImportExport(){
  const item=(id,title,sub)=>`<button class="sheet-row" id="${id}" type="button"><span><b>${title}</b><small>${sub}</small></span><span aria-hidden="true">›</span></button>`;
  showSheet('账单导入与导出',
-  `<p class="sheet-copy">支持支付宝、微信官方账单，钱迹 V10 模板，以及随手记、鲨鱼记账、一木记账、喵喵记账等其他记账软件导出的 CSV / Excel；导入前可预览，自动跳过重复。</p>`+
+  `<p class="sheet-copy">支持支付宝、微信官方账单，钱迹 V10 模板，记账鸭导出的 xls / xlsx，以及随手记、鲨鱼记账、一木记账等其他记账软件导出的 CSV / Excel；导入前可预览，自动跳过重复。</p>`+
   `<div class="io-group-label">导入账单</div>`+
   item('import-alipay','导入支付宝账单','支付宝导出的账单明细 xlsx 或 CSV')+
   item('import-wechat','导入微信账单','微信支付导出的账单明细 xlsx 或 CSV')+
   item('import-qianji','导入钱迹模板','钱迹 V10 模板 CSV，保留商户与交易订单号')+
+  item('import-duck','导入记账鸭账单','记账鸭导出的 xls / xlsx，自动识别支出、收入、退款并跳过转账')+
   item('import-auto','导入其他记账软件','按表头自动识别列名，支持常见记账软件导出的 CSV / Excel')+
   `<div class="io-group-label">导出账单</div>`+
   item('export-general','导出通用 CSV','保留商户、订单号、备注、退款与周期明细')+
   item('export-alipay','导出支付宝格式','交易时间 / 交易分类 / 收/支 / 金额等官方列（CSV）')+
   item('export-wechat','导出微信格式','交易时间 / 交易类型 / 收/支 / 金额(元)等官方列（CSV）')+
   item('export-qianji','导出钱迹模板','按钱迹官方模板整理，可直接导入钱迹（CSV）'));
- const importFormat={'import-alipay':'alipay','import-wechat':'wechat','import-qianji':'qianji','import-auto':'auto'};
+ const importFormat={'import-alipay':'alipay','import-wechat':'wechat','import-qianji':'qianji','import-duck':'duck','import-auto':'auto'};
  Object.entries(importFormat).forEach(([id,format])=>{ $(id).onclick=()=>{ if(!native?.importBills){notify('请在 Android 应用中导入');return} closeSheet(); native.importBills(format); }; });
  const exportFormat={'export-general':'general','export-alipay':'alipay','export-wechat':'wechat','export-qianji':'qianji'};
  Object.entries(exportFormat).forEach(([id,format])=>{ $(id).onclick=()=>{ if(!native?.exportBills){notify('请在 Android 应用中导出');return} closeSheet(); native.exportBills(format); }; });

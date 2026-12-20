@@ -442,7 +442,11 @@ class MainActivity : Activity() {
             preview.errors.take(4).forEach { sheet.content.addView(sheet.text("第 ${it.row} 行：${it.message}",13,MintDialog.MUTED)) }
             if(preview.errors.size>4)sheet.content.addView(sheet.text("另有 ${preview.errors.size-4} 行无效",13,MintDialog.MUTED))
         }
-        sheet.content.addView(sheet.text("按表头自动匹配字段；重复账单跳过，已有账单不覆盖。第三方账单按常用列名自动识别时间、收支、分类与金额，账户和图片不导入；零金额退款请用柒账通用 CSV。",12,MintDialog.MUTED).apply { setPadding(0,sheet.dp(16),0,0) })
+        val importNote=if(preview.format=="记账鸭账单")
+            "记账鸭账单：支出与收入按原样导入，退款按收入记入并留备注，转账属于账内资金移动已跳过；日期与时间两列已合并，账户记入备注。"
+        else
+            "按表头自动匹配字段；重复账单跳过，已有账单不覆盖。第三方账单按常用列名自动识别时间、收支、分类与金额，账户和图片不导入；零金额退款请用柒账通用 CSV。"
+        sheet.content.addView(sheet.text(importNote,12,MintDialog.MUTED).apply { setPadding(0,sheet.dp(16),0,0) })
         if(preview.ready>0)sheet.action("确认导入 ${preview.ready} 笔",true) {
             sheet.dismiss()
             uiScope.launch {

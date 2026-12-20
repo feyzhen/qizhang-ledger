@@ -22,8 +22,9 @@ object LedgerCsvImport {
     private val formatNames = mapOf(
         "general" to "柒账通用 CSV", "qianji" to "钱迹 V10 模板",
         "alipay" to "支付宝账单", "wechat" to "微信账单",
-        "auto" to "其他记账软件（自动识别）"
+        "auto" to "其他记账软件（自动识别）", "duck" to "记账鸭账单"
     )
+    private val duckHeader = listOf("记账日期","记账时间","分类","记账类型","金额","流出账户","流入账户","备注")
     private val alipayHeaderNames = setOf("交易时间","交易分类","交易对方","商品说明","收/支","金额","收/付款方式","交易状态","交易订单号","商家订单号")
     private val wechatHeaderNames = setOf("交易时间","交易类型","交易对方","商品","收/支","金额(元)","支付方式","当前状态","交易单号","商户单号")
 
@@ -42,8 +43,22 @@ object LedgerCsvImport {
             bytes.write(buffer,0,count)
         }
         val raw=bytes.toByteArray()
-        val rows=if(isZip(raw)) workbookRows(raw) else parse(decode(raw).removePrefix("\uFEFF"))
+        val rows=when {
+            isZip(raw) -> workbookRows(raw)
+            LedgerXls.isOle2(raw) -> try { LedgerXls.rows(raw) }
+                catch(error:IllegalArgumentException) { throw IllegalArgumentException("Excel 账单解析失败：${error.message ?: "格式不支持"}") }
+            else -> parse(decode(raw).removePrefix("\uFEFF"))
+        }
         require(rows.isNotEmpty()) { "账单文件没有表头" }
+        val duckIndex=rows.indexOfFirst { row ->
+            val names=row.map { it.trim().replace("\n","") }.toSet()
+            val normalized=names.map { it.substringBefore('（').substringBefore('(').trim() }.toSet()
+            duckHeader.all { it in normalized }
+        }
+        if(duckIndex>=0) {
+            require(expected.isEmpty() || expected=="duck" || expected=="auto") { "所选格式与文件不符：识别为${formatNames["duck"]}" }
+            return parseDuck(rows,duckIndex)
+        }
         val header=rows.first()
         val own=(header.size==general.size && header.toSet()==general.toSet()) ||
             (header.size==general.size+1 && header.toSet()==(general+"标签").toSet()) ||
@@ -84,6 +99,70 @@ object LedgerCsvImport {
             ?: throw IllegalArgumentException("无法识别账单格式：请选择柒账通用 CSV、钱迹 V10 模板，或导入支付宝 / 微信及其他记账软件导出的 CSV / Excel")
         require(expected.isEmpty() || expected=="auto") { "所选格式与文件不符：识别为${formatNames["auto"]}" }
         return parseGeneric(rows,generic.second,generic.third)
+    }
+
+    /** 记账鸭导出：日期与时间分列，记账类型含「退款」与「转账」，账户分流出/流入。 */
+    private fun parseDuck(rows:List<List<String>>,headerIndex:Int):Document {
+        val header=rows[headerIndex].map { it.trim().replace("\n","").substringBefore('（').substringBefore('(').trim() }
+        fun column(vararg names:String):Int=header.indexOfFirst { it in names }
+        val dateIndex=column("记账日期")
+        val timeIndex=column("记账时间")
+        val categoryIndex=column("分类")
+        val typeIndex=column("记账类型")
+        val amountIndex=column("金额")
+        val outIndex=column("流出账户")
+        val inIndex=column("流入账户")
+        val noteIndex=column("备注")
+        require(dateIndex>=0 && timeIndex>=0 && typeIndex>=0 && amountIndex>=0) { "记账鸭账单缺少必要列" }
+        fun cell(row:List<String>,index:Int)=if(index in row.indices) row[index].trim() else ""
+        // 模板文件的前置说明行与示范数据之后的空行需要跳过。
+        val dataRows=rows.drop(headerIndex+1).filter { row ->
+            row.any(String::isNotBlank) && cell(row,dateIndex).isNotBlank() && cell(row,typeIndex).isNotBlank()
+        }
+        val totalRows=dataRows.size
+        val records=mutableListOf<LedgerRecord>()
+        val errors=mutableListOf<RowError>()
+        val occurrences=mutableMapOf<String,Int>()
+        for((offset,row) in dataRows.withIndex()) {
+            val lineNumber=headerIndex+2+offset
+            try {
+                val rawType=cell(row,typeIndex)
+                // 转账属于账本内部资金移动，不是收支，跳过。
+                if(rawType=="转账")throw IllegalArgumentException("转账不计收支，已跳过")
+                val direction=when(rawType) {
+                    "支出" -> Direction.EXPENSE
+                    "收入","退款" -> Direction.INCOME
+                    else -> throw IllegalArgumentException("记账类型「$rawType」不支持")
+                }
+                val amountText=moneyText(cell(row,amountIndex))
+                val amount=money(amountText)
+                val dateText=cell(row,dateIndex).replace('.','/').replace('-','/')
+                val timeText=cell(row,timeIndex).ifBlank { "00:00:00" }
+                val at=flexibleDate("$dateText $timeText")
+                val rawCategory=cell(row,categoryIndex)
+                val account=if(direction==Direction.EXPENSE) cell(row,outIndex) else cell(row,inIndex)
+                val merchant=account.ifBlank { rawCategory }.ifBlank { "未命名商户" }.take(120)
+                val category=genericCategory(rawCategory,"",direction,"$rawCategory $merchant")
+                val noteText=cell(row,noteIndex)
+                    .replace(Regex("#([^#]+)#")) { it.groupValues[1].let { tag -> if(tag.isBlank())"" else "$tag；" } }
+                    .trim('；',' ',',','，')
+                val note=buildList {
+                    if(rawType=="退款")add("退款")
+                    if(account.isNotBlank())add("账户：$account")
+                    if(noteText.isNotBlank())add(noteText)
+                }.joinToString("；").take(500)
+                val signature=row.joinToString("\u0001")
+                val occurrence=occurrences.getOrDefault(signature,0)
+                occurrences[signature]=occurrence+1
+                val uid=UUID.nameUUIDFromBytes(("duck\u0000$signature\u0000$occurrence").toByteArray()).toString()
+                records.add(LedgerRecord(uid=uid,capture=Capture(Source.MANUAL,"csv:duck","",at),
+                    bill=ParsedBill(amount,direction,merchant,category,at,null,true,"",true),
+                    state=RecordState.POSTED,note=note))
+            } catch(error:IllegalArgumentException) {
+                errors.add(RowError(lineNumber,error.message ?: "字段无效"))
+            }
+        }
+        return Document(formatNames.getValue("duck"),records,errors,totalRows)
     }
 
     private fun parseExternal(rows:List<List<String>>,key:String,headerIndex:Int,headerRow:List<String>):Document {
