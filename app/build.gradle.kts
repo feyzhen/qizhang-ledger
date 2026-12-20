@@ -70,8 +70,13 @@ android {
         buildConfigField("String", "LOCAL_OCR_ENGINE", "\"paddle-v6-tiny\"")
         buildConfigField("String", "LOCAL_OCR_LABEL", "\"PaddleOCR V6 Tiny\"")
         testInstrumentationRunner = providers.gradleProperty("ledgerTestRunner").getOrElse("androidx.test.runner.AndroidJUnitRunner")
+        manifestPlaceholders["captureProcess"] = ":capture"
         ndk { abiFilters += ledgerAbi }
     }
+    // Instrumentation tests inject into the accessibility service in-process (lambda factories,
+    // reflection on overlays), so they run against a `test` variant where the service shares the
+    // main process. Production debug/release keep the real :capture split.
+    testBuildType = "inprocesstest"
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
@@ -95,6 +100,15 @@ android {
     buildTypes {
         debug {
             if (keystorePropertiesFile.isFile) signingConfig = signingConfigs.getByName("release")
+        }
+        create("inprocesstest") {
+            initWith(getByName("debug"))
+            isDebuggable = true
+            // Library modules only publish debug/release; fall back to debug when resolving them.
+            matchingFallbacks += listOf("debug")
+            // Empty process name places the service in the default (main) process, matching
+            // the pre-split layout that the in-process test injections rely on.
+            manifestPlaceholders["captureProcess"] = ""
         }
         release {
             isDebuggable = false
