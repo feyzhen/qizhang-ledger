@@ -5,7 +5,11 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.IBinder
 import android.os.RemoteCallbackList
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 import net.ankio.ledger.BuildConfig
+import net.ankio.ledger.isMainProcess
+import net.ankio.ledger.ledger
 
 /**
  * AIDL endpoint for the main process to command and inspect the accessibility service.
@@ -24,6 +28,24 @@ class CaptureBridgeService : Service() {
         val n = callbacks.beginBroadcast()
         for (i in 0 until n) runCatching { callbacks.getBroadcastItem(i).onStateChanged(state) }
         callbacks.finishBroadcast()
+    }
+
+    private fun pushDataChanged() {
+        val n = callbacks.beginBroadcast()
+        for (i in 0 until n) runCatching { callbacks.getBroadcastItem(i).onDataChanged() }
+        callbacks.finishBroadcast()
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        // In :capture, forward revision bumps to the main process so its WebView refreshes.
+        // In phase 1 (main process) the shared revision flow already handles this; skip to
+        // avoid a feedback loop.
+        if (!isMainProcess) {
+            application.ledger.scope.launch {
+                application.ledger.revision.drop(1).collect { pushDataChanged() }
+            }
+        }
     }
 
     private val binder = object : ICaptureBridge.Stub() {

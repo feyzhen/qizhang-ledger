@@ -6,7 +6,7 @@ import org.json.JSONObject
 
 /** Separate, explicitly exported technical report. Financial backups keep their original contract. */
 object RecognitionDiagnostics {
-    fun encode(app:net.ankio.ledger.LedgerApp):String=JSONObject(encode(app.tasks,app.shakeRuntime.snapshot()))
+    fun encode(app:net.ankio.ledger.LedgerApp):String=JSONObject(encode(app.tasks,app.captureClient.shakeJson()))
         .put("version",2).put("exportedAt",System.currentTimeMillis()).put("permissions",permissions(app))
         .put("execution",app.executionLog.snapshot()).toString(2)
     fun permissions(app:net.ankio.ledger.LedgerApp):JSONObject {
@@ -25,12 +25,14 @@ object RecognitionDiagnostics {
         packageInfo.requestedPermissions?.forEachIndexed { index,name ->
             requested.put(JSONObject().put("name",name).put("granted",(packageInfo.requestedPermissionsFlags?.getOrNull(index)?:0) and android.content.pm.PackageInfo.REQUESTED_PERMISSION_GRANTED!=0))
         }
-        return JSONObject().put("channels",channels).put("accessibilityConnected",net.ankio.ledger.capture.ScreenCaptureService.current!=null)
-            .put("captureHealth",app.captureHealth.snapshot())
+        val connected=app.captureClient.state() and net.ankio.ledger.capture.BridgeState.CONNECTED != 0
+        val payment=app.captureClient.paymentJson()
+        return JSONObject().put("channels",channels).put("accessibilityConnected",connected)
+            .put("captureHealth",app.captureClient.captureHealthJson())
             .put("automatic",JSONObject().put("enabled",app.channels.automaticEnabled()).put("selectedPackages",org.json.JSONArray(app.channels.selectedAutoPackages().toList())))
             .put("recognitionQueue",JSONObject().put("size",app.captureQueue.size()).put("maxPending",net.ankio.ledger.capture.PaymentRecognitionQueue.MAX_PENDING))
             .put("screenshotStorage",app.screenshots.stats())
-            .put("wechatPaymentMonitor",net.ankio.ledger.capture.ScreenCaptureService.current?.paymentDiagnostics()?:JSONObject().put("enabled",app.channels.wechatAutoEnabled()).put("connected",false))
+            .put("wechatPaymentMonitor",if(payment.length()>0)payment else JSONObject().put("enabled",app.channels.wechatAutoEnabled()).put("connected",false))
             .put("requestedPermissions",requested).put("targetSdk",app.applicationInfo.targetSdkVersion)
             .put("backgroundConfirmations",confirmations)
             .put("installer",installer?:JSONObject.NULL)

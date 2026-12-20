@@ -25,10 +25,10 @@ class LedgerApp : Application() {
         }
         scope.launch {
             try {
-                // Recovery must complete in every process: the recognition queue awaits it.
-                // The destructive governance that follows runs only in the main process so a
-                // :capture process start cannot race it (phase 1 is single-process, so no-op).
-                tasks.recoverInterrupted(preserveCurrentSession=true)
+                // Only the main process runs destructive DB recovery; :capture must not race it.
+                // taskRecovery itself must complete in every process because the recognition
+                // queue awaits it before processing.
+                if (isMainProcess) tasks.recoverInterrupted(preserveCurrentSession=true)
                 taskRecovery.complete(Unit)
             } catch (error: Throwable) {
                 taskRecovery.completeExceptionally(error)
@@ -63,7 +63,14 @@ class LedgerApp : Application() {
             screenshots.cleanup();changed();captureQueue.resume()
         }
         // Bind the AIDL bridge in the main process only. In :capture the bridge is the server.
-        if (isMainProcess) captureClient.connect()
+        if (isMainProcess) {
+            captureClient.connect()
+            captureClient.registerCallback(object : net.ankio.ledger.capture.ICaptureCallback.Stub() {
+                override fun onDataChanged() { changed() }
+                override fun onStateChanged(state: Int) = Unit
+                override fun onFeedback(message: String?, channelKey: String?) = Unit
+            })
+        }
     }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val taskRecovery = CompletableDeferred<Unit>()

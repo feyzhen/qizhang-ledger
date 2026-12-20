@@ -20,6 +20,7 @@ internal object CaptureBridgeOps {
         val app = context.applicationContext.ledger
         putString("captureHealth", app.captureHealth.snapshot().toString())
         putString("shake", app.shakeRuntime.snapshot().toString())
+        putString("shakeMessage", app.shakeRuntime.statusMessage())
         putString("payment", ScreenCaptureService.current?.paymentDiagnostics()?.toString().orEmpty())
         putString("sensor", CaptureRuntime.sensorStatus())
         putInt("state", state())

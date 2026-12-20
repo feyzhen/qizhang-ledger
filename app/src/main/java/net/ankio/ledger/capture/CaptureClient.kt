@@ -101,6 +101,20 @@ class CaptureClient(private val context: Context) {
     fun diagnostics(): Bundle = bridge?.let { runCatching { it.getDiagnostics() }.getOrNull() }
         ?: CaptureBridgeOps.diagnostics(context)
 
+    private fun bundleJson(key: String): org.json.JSONObject {
+        val raw = runCatching { diagnostics().getString(key) }.getOrNull()
+        return if (raw.isNullOrBlank()) org.json.JSONObject()
+        else runCatching { org.json.JSONObject(raw) }.getOrDefault(org.json.JSONObject())
+    }
+
+    /** Diagnostics gathered inside :capture, so static-field reads are always authoritative. */
+    fun captureHealthJson(): org.json.JSONObject = bundleJson("captureHealth")
+    fun shakeJson(): org.json.JSONObject = bundleJson("shake")
+    fun paymentJson(): org.json.JSONObject = bundleJson("payment")
+
+    fun shakeMessage(): String = runCatching { diagnostics().getString("shakeMessage") }
+        .getOrNull()?.takeIf { it.isNotBlank() } ?: "摇动监听不可用，请使用截图导入"
+
     /** Synchronous because callers branch on the result. Falls back to local statics in phase 1. */
     fun performGlobalAction(action: Int): Boolean {
         val current = bridge ?: localBridge.takeIf { CaptureBridgeOps.state() and BridgeState.CONNECTED != 0 }

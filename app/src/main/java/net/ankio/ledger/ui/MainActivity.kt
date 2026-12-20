@@ -640,12 +640,12 @@ class MainActivity : Activity() {
     }
     fun showShakeStatus() {
         ledger.captureClient.refreshHealth()
-        val state=ledger.shakeRuntime.snapshot()
+        val state=ledger.captureClient.shakeJson()
         val running=state.optBoolean("running")&&state.optBoolean("accessibilityConnected")
         val sheet=MintDialog(this,"摇一摇运行状态")
-        sheet.content.addView(sheet.text(ledger.shakeRuntime.statusMessage(),20,if(running)MintDialog.GREEN else MintDialog.INK,true))
+        sheet.content.addView(sheet.text(ledger.captureClient.shakeMessage(),20,if(running)MintDialog.GREEN else MintDialog.INK,true))
         sheet.content.addView(sheet.text("打开单笔账单详情，摇一摇即可补录。",14,MintDialog.MUTED).apply { setPadding(0,sheet.dp(10),0,sheet.dp(16)) })
-        val recent=ledger.captureHealth.snapshot()
+        val recent=ledger.captureClient.captureHealthJson()
         val successfulAt=recent.optLong("lastSuccessfulAt",0)
         val recentRecord=recent.optLong("lastSuccessfulRecordId",0).takeIf { it>0 }?.let { ledger.store.get(it) }
         if(successfulAt>0 && recentRecord?.state==RecordState.POSTED)sheet.content.addView(sheet.text(

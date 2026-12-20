@@ -204,7 +204,7 @@ class LedgerWebBridge(private val activity: MainActivity) {
             .put("bankOptions",JSONArray().apply { AccountBanks.entries.forEach {
                 put(JSONObject().put("kind",it.kind).put("label",it.label).put("icon",it.icon))
             } })
-            .put("captureHealth",app.captureHealth.snapshot())
+            .put("captureHealth",app.captureClient.captureHealthJson())
             .put("automationRunning", app.captureClient.state() and net.ankio.ledger.capture.BridgeState.RUNNING != 0 &&
                 app.captureClient.state() and net.ankio.ledger.capture.BridgeState.CONNECTED != 0)
             .put("wechatAutoConsented",app.channels.wechatAutoConsented())
