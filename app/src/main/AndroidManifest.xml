@@ -22,6 +22,8 @@
             <intent-filter><action android:name="android.accessibilityservice.AccessibilityService" /></intent-filter>
             <meta-data android:name="android.accessibilityservice" android:resource="@xml/accessibility_service" />
         </service>
+        <!-- AIDL bridge between the app UI and the accessibility service process. -->
+        <service android:name=".capture.CaptureBridgeService" android:exported="false" />
         <activity android:name=".widget.WidgetPreviewActivity" android:exported="false" android:label="@string/widget_preview_label" />
         <receiver android:name=".widget.SummaryWhiteWidget" android:exported="true" android:label="@string/widget_summary_white">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>

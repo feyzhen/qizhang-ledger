@@ -7,8 +7,13 @@ import android.view.accessibility.AccessibilityManager
 
 class ChannelSettings(private val context: Context) {
     private val preferences = context.getSharedPreferences("channels", Context.MODE_PRIVATE)
+    private val store = CaptureStateStore(context)
+
+    // Retired keys remain only for decoding old backups; none can request permissions or run.
+    enum class Channel(val key: String) { OCR("ocr"), PAGE("page"), SMS("sms"), NOTIFICATION("notification"); val capture get()=this==OCR }
+
     init {
-        val edit=preferences.edit().remove("page").remove("page_consent_v1").remove("sms").remove("notification")
+        val edit = preferences.edit().remove("page").remove("page_consent_v1").remove("sms").remove("notification")
         edit.remove("shake_permission_feedback")
         if(!preferences.contains("auto_apps_v1")) {
             // Preserve only the previously explicit WeChat grant. New applications are opt-in.
@@ -17,11 +22,20 @@ class ChannelSettings(private val context: Context) {
                 .putBoolean("automatic_enabled",previous && preferences.getBoolean("ocr",false))
         }
         edit.apply()
+        mirrorToStore()
     }
-    private val generations = java.util.concurrent.ConcurrentHashMap<Channel, Long>()
-    // Retired keys remain only for decoding old backups; none can request permissions or run.
-    enum class Channel(val key: String) { OCR("ocr"), PAGE("page"), SMS("sms"), NOTIFICATION("notification"); val capture get()=this==OCR }
-    private val automaticGenerations=java.util.concurrent.ConcurrentHashMap<String,Long>()
+
+    /** Keep the cross-process store in sync with the prefs source of truth (phase 1 behaviour). */
+    private fun mirrorToStore() {
+        store.putBoolean("ocr", preferences.getBoolean("ocr", false))
+        store.putBoolean("automatic_enabled", preferences.getBoolean("automatic_enabled", false))
+        store.putStringSet("auto_apps_v1", preferences.getStringSet("auto_apps_v1", emptySet()).orEmpty())
+        preferences.getString("last_status", "")?.let { store.putString("last_status", it) }
+    }
+
+    private fun generationKey(channel: Channel) = "generation:${channel.key}"
+    private fun autoGenerationKey(packageName: String) = "generation:auto:$packageName"
+
     fun captureEnabled()=enabled(Channel.OCR) || automaticEnabled()
     fun automaticEnabled()=preferences.getBoolean("automatic_enabled",false)
     fun selectedAutoPackages():Set<String> = preferences.getStringSet("auto_apps_v1",emptySet()).orEmpty().toSet()
@@ -39,19 +53,21 @@ class ChannelSettings(private val context: Context) {
         setAutomaticEnabled(false)
         selectedAutoPackages().forEach { setAutoPackage(it,false) }
     }
-    fun automaticGeneration(packageName:String)=automaticGenerations[packageName]?:0L
+    fun automaticGeneration(packageName:String)=store.getString(autoGenerationKey(packageName), "0").toLongOrNull() ?: 0L
     @Synchronized fun setAutomaticEnabled(enabled:Boolean) {
         if(enabled==automaticEnabled())return
-        net.ankio.ledger.core.PaymentApps.entries.forEach { automaticGenerations[it.packageName]=automaticGeneration(it.packageName)+1 }
+        net.ankio.ledger.core.PaymentApps.entries.forEach { store.incrementAndGet(autoGenerationKey(it.packageName)) }
         preferences.edit().putBoolean("automatic_enabled",enabled).apply()
+        store.putBoolean("automatic_enabled",enabled)
     }
     @Synchronized fun setAutoPackage(packageName:String,enabled:Boolean) {
         require(net.ankio.ledger.core.PaymentApps.entries.any { it.packageName==packageName })
         val selected=selectedAutoPackages().toMutableSet()
         if((packageName in selected)==enabled)return
         if(enabled)selected.add(packageName) else selected.remove(packageName)
-        automaticGenerations[packageName]=automaticGeneration(packageName)+1
+        store.incrementAndGet(autoGenerationKey(packageName))
         preferences.edit().putStringSet("auto_apps_v1",selected).apply()
+        store.putStringSet("auto_apps_v1",selected)
     }
     fun wechatAutoConsented()="com.tencent.mm" in selectedAutoPackages() && automaticEnabled()
     fun wechatAutoEnabled()=autoAllowed("com.tencent.mm")
@@ -62,12 +78,16 @@ class ChannelSettings(private val context: Context) {
     fun enabled(channel: Channel): Boolean = channel == Channel.OCR && preferences.getBoolean(channel.key, false)
     @Synchronized fun set(channel: Channel, enabled: Boolean) {
         if(channel!=Channel.OCR) { preferences.edit().remove(channel.key).apply();return }
-        generations[channel] = generation(channel) + 1
+        store.incrementAndGet(generationKey(channel))
         preferences.edit().putBoolean(channel.key, enabled).apply()
+        store.putBoolean("ocr",enabled)
         (context.applicationContext as? net.ankio.ledger.LedgerApp)?.executionLog?.event(channel.key,"switch",if(enabled)"enabled" else "disabled")
     }
-    fun generation(channel: Channel): Long = generations[channel] ?: 0L
-    fun status(message: String) { preferences.edit().putString("last_status", message).apply() }
+    fun generation(channel: Channel): Long = store.getString(generationKey(channel), "0").toLongOrNull() ?: 0L
+    fun status(message: String) {
+        preferences.edit().putString("last_status", message).apply()
+        store.putString("last_status", message)
+    }
     fun lastStatus(): String = preferences.getString("last_status", "") ?: ""
     fun permitted(channel: Channel): Boolean = when (channel) {
         Channel.SMS, Channel.NOTIFICATION, Channel.PAGE -> false

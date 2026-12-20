@@ -46,27 +46,35 @@ data class DeletedRecord(val id:Long,val expiresAt:Long)
 
 class LedgerStore(context: Context, private val name: String = "ledger.db", private val screenshots: ScreenshotStore = ScreenshotStore.get(context)) : SQLiteOpenHelper(context, name, null, 16) {
     internal val reimbursementContext: Context = context.applicationContext
+    private val migrationContext: Context = context.applicationContext
     internal val reimbursementDirectory = java.io.File(context.filesDir, "reimbursement-originals/" + UUID.nameUUIDFromBytes(name.toByteArray()).toString())
     private val changes = ChangeLog(context, name)
+    init {
+        // WAL lets the :capture process read while the UI process writes (and vice versa).
+        runCatching { setWriteAheadLoggingEnabled(true) }
+    }
     private fun imageOwner(id: Long) = "ledger:$name:$id"
     private fun historyOwner(id: Long, sequence: Int) = if (sequence == 1) imageOwner(id) else "ledger:$name:$id:history:$sequence"
     override fun onOpen(db:SQLiteDatabase) {
         super.onOpen(db)
         if(db.isReadOnly)return
-        // Migrate one durable reference before clearing each legacy BLOB; safe to resume after a crash.
-        var migratedBytes=0L
-        db.rawQuery("SELECT i.record_id,length(i.image),r.received_at FROM capture_images i JOIN records r ON i.record_id=r.id WHERE i.image IS NOT NULL",null).use { c ->
-            while(c.moveToNext()) {
-                val image=LegacyScreenshots.read(db,"capture_images","record_id",c.getLong(0),c.getInt(1))
-                screenshots.put(imageOwner(c.getLong(0)),image,c.getLong(2),"HISTORY")
-                db.execSQL("UPDATE capture_images SET image=NULL WHERE record_id=?",arrayOf(c.getLong(0)))
-                migratedBytes+=image.size
+        // The BLOB->file migration and VACUUM must run in only one process.
+        LegacyScreenshots.withMigrationLock(migrationContext, name) {
+            // Migrate one durable reference before clearing each legacy BLOB; safe to resume after a crash.
+            var migratedBytes=0L
+            db.rawQuery("SELECT i.record_id,length(i.image),r.received_at FROM capture_images i JOIN records r ON i.record_id=r.id WHERE i.image IS NOT NULL",null).use { c ->
+                while(c.moveToNext()) {
+                    val image=LegacyScreenshots.read(db,"capture_images","record_id",c.getLong(0),c.getInt(1))
+                    screenshots.put(imageOwner(c.getLong(0)),image,c.getLong(2),"HISTORY")
+                    db.execSQL("UPDATE capture_images SET image=NULL WHERE record_id=?",arrayOf(c.getLong(0)))
+                    migratedBytes+=image.size
+                }
             }
+            db.rawQuery("SELECT h.record_id,h.sequence,d.record_id FROM capture_history h LEFT JOIN record_deletions d ON d.record_id=h.record_id", null).use { c ->
+                while(c.moveToNext()) screenshots.state(historyOwner(c.getLong(0),c.getInt(1)),if(c.isNull(2))"HISTORY" else "UNDO")
+            }
+            LegacyScreenshots.compact(db,migratedBytes)
         }
-        db.rawQuery("SELECT h.record_id,h.sequence,d.record_id FROM capture_history h LEFT JOIN record_deletions d ON d.record_id=h.record_id", null).use { c ->
-            while(c.moveToNext()) screenshots.state(historyOwner(c.getLong(0),c.getInt(1)),if(c.isNull(2))"HISTORY" else "UNDO")
-        }
-        LegacyScreenshots.compact(db,migratedBytes)
     }
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("""CREATE TABLE records (

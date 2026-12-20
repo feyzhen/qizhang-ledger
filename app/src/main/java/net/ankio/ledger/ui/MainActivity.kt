@@ -24,8 +24,6 @@ import net.ankio.ledger.BuildConfig
 import net.ankio.ledger.R
 import net.ankio.ledger.capture.ChannelSettings
 import net.ankio.ledger.capture.ImageImportState
-import net.ankio.ledger.capture.CaptureRuntime
-import net.ankio.ledger.capture.ScreenCaptureService
 import net.ankio.ledger.core.RecordState
 import net.ankio.ledger.data.*
 import net.ankio.ledger.ledger
@@ -312,10 +310,11 @@ class MainActivity : Activity() {
     private var captureRestoreResumed=false
     private fun restoreEnabledCapture(epoch:Int) {
         ledger.captureHealth.suspendForMissingPermission()
-        if(captureRestoreResumed && epoch==captureRestoreEpoch && ledger.captureHealth.runtimeRequested())CaptureRuntime.refreshHealth()
-        if(!captureRestoreResumed || epoch!=captureRestoreEpoch || !ledger.captureHealth.runtimeRequested() || CaptureRuntime.running)return
+        if(captureRestoreResumed && epoch==captureRestoreEpoch && ledger.captureHealth.runtimeRequested())ledger.captureClient.refreshHealth()
+        if(!captureRestoreResumed || epoch!=captureRestoreEpoch || !ledger.captureHealth.runtimeRequested() ||
+            ledger.captureClient.state() and net.ankio.ledger.capture.BridgeState.RUNNING != 0)return
         if(ledger.captureHealth.runtimeRequested()) {
-            runCatching { CaptureRuntime.refreshHealth() }
+            runCatching { ledger.captureClient.refreshHealth() }
                 .onFailure { ledger.channels.status("识别服务尚未启动，请检查后台设置后重试") }
         }
     }
@@ -560,7 +559,7 @@ class MainActivity : Activity() {
                             // Restoring data must never silently start collection or restore cloud consent.
                             ChannelSettings.Channel.entries.forEach { ledger.channels.set(it,false) }
                             imported
-                        }; CaptureRuntime.stopSafely(); ledger.changed(); message("已恢复 $count 笔账单，采集保持暂停，可按需开启")
+                        }; ledger.captureClient.stopSafely(); ledger.changed(); message("已恢复 $count 笔账单，采集保持暂停，可按需开启")
                     } catch(cancelled:CancellationException) { throw cancelled }
                     catch(error:Exception) {
                         net.ankio.ledger.data.ErrorLog.record(this@MainActivity,"restore",error)
@@ -597,7 +596,7 @@ class MainActivity : Activity() {
         }
         ledger.channels.set(channel, true)
         if (channel.capture) {
-            try { CaptureRuntime.refreshHealth() }
+            try { ledger.captureClient.refreshHealth() }
             catch (_: Exception) { ledger.channels.set(channel, false); message("无法启动识别服务，请重新打开应用后开启") }
         }
         ledger.changed()
@@ -606,8 +605,8 @@ class MainActivity : Activity() {
         if (pendingChannel == channel) pendingChannel = null
         ledger.channels.set(channel, false)
         if (channel.capture) {
-            ScreenCaptureService.current?.cancelChannel(channel)
-            if(ledger.channels.captureEnabled())CaptureRuntime.refreshHealth() else CaptureRuntime.stopSafely()
+            ledger.captureClient.cancelChannel(channel)
+            if(ledger.channels.captureEnabled())ledger.captureClient.refreshHealth() else ledger.captureClient.stopSafely()
         }
         ledger.changed()
     }
@@ -618,7 +617,7 @@ class MainActivity : Activity() {
             else -> return
         }
         val permitted=ledger.channels.permitted(channel)
-        val direct=channel.capture && ScreenCaptureService.current!=null
+        val direct=channel.capture && ledger.captureClient.state() and net.ankio.ledger.capture.BridgeState.CONNECTED != 0
         val detail=if(!permitted) "将停止此渠道的记账。已有本地账单会保留。"
             else if(direct) "将关闭摇一摇和支付自动识别，并撤销共用的无障碍授权。已有本地账单会保留。\n\n部分银行会限制具有截图能力的无障碍服务。关闭后可重新打开银行；若仍提示，请检查系统录屏和其他应用。再次识别需由你重新开启系统授权。"
             else "将先停止此渠道，再打开系统设置，请关闭对应授权。已有本地账单会保留。"
@@ -631,7 +630,7 @@ class MainActivity : Activity() {
             pauseChannel(channel)
             if(!permitted) { message("已关闭$name"); return@confirm }
             if(direct) {
-                ScreenCaptureService.current?.revoke()
+                ledger.captureClient.revoke()
                 message("已关闭摇一摇，正在撤销无障碍授权")
             } else try {
                 startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
@@ -640,7 +639,7 @@ class MainActivity : Activity() {
         }
     }
     fun showShakeStatus() {
-        CaptureRuntime.refreshHealth()
+        ledger.captureClient.refreshHealth()
         val state=ledger.shakeRuntime.snapshot()
         val running=state.optBoolean("running")&&state.optBoolean("accessibilityConnected")
         val sheet=MintDialog(this,"摇一摇运行状态")
@@ -661,10 +660,10 @@ class MainActivity : Activity() {
         sheet.content.addView(sheet.text("开启后，在微信付款或转账成功页、已完成交易详情页停留片刻，应用会检查交易页面；可读取文字时先核对状态和单笔金额，微信转账结果页没有提供文字时改用截图识别。匹配后弹出识别进度，全部在本机识别，截图不上传。有效结果直接记账，可再编辑或删除。\n\n不读取聊天内容，不点击、不支付；输入密码、待支付或交易失败的页面不采集。截图和账本保存在本机。\n\n此功能需要同时开启摇一摇及无障碍。后台代扣如果既没有通知、也没有显示支付结果页面，仍无法实时感知；可之后打开单笔详情识别。暂未适配的结果页请摇一摇补录。",14,MintDialog.MUTED))
         sheet.action(if(enabled)"关闭微信自动识别" else "同意并开启微信自动识别",true) {
             ledger.channels.setWechatAuto(!enabled)
-            ScreenCaptureService.current?.cancelRecognition()
+            ledger.captureClient.cancelRecognition()
             ledger.changed();sheet.dismiss()
             if(!enabled && !ledger.channels.captureEnabled())changeChannel("ocr",true)
-            else { ScreenCaptureService.current?.checkPaymentPages();message(if(enabled)"已关闭微信自动识别" else "已开启，请停留在微信支付成功页片刻") }
+            else { ledger.captureClient.checkPaymentPages();message(if(enabled)"已关闭微信自动识别" else "已开启，请停留在微信支付成功页片刻") }
         }
         sheet.action("取消") { sheet.dismiss() };sheet.show()
     }

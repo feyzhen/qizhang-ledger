@@ -10,23 +10,27 @@ import org.json.JSONObject
 
 /** Recognition attempts are durable local data, independently of a valid financial transaction. */
 class RecognitionTasks(context:Context,private val name:String="recognition.db",private val screenshots:ScreenshotStore=ScreenshotStore.get(context)):SQLiteOpenHelper(context,name,null,3) {
+    private val migrationContext: Context = context.applicationContext
+    init { runCatching { setWriteAheadLoggingEnabled(true) } }
     private fun imageOwner(id:Long)="task:$name:$id"
     override fun onOpen(db:SQLiteDatabase) {
         super.onOpen(db)
         if(db.isReadOnly)return
-        db.execSQL("CREATE INDEX IF NOT EXISTS tasks_created ON tasks(created_at DESC,id DESC)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS tasks_status ON tasks(status,id)")
-        db.execSQL("CREATE INDEX IF NOT EXISTS tasks_record ON tasks(record_id,id DESC)")
-        var migratedBytes=0L
-        db.rawQuery("SELECT id,length(image),created_at,status FROM tasks WHERE image IS NOT NULL",null).use { c ->
-            while(c.moveToNext()) {
-                val image=LegacyScreenshots.read(db,"tasks","id",c.getLong(0),c.getInt(1))
-                screenshots.put(imageOwner(c.getLong(0)),image,c.getLong(2),c.getString(3))
-                db.execSQL("UPDATE tasks SET image=NULL WHERE id=?",arrayOf(c.getLong(0)))
-                migratedBytes+=image.size
+        LegacyScreenshots.withMigrationLock(migrationContext, name) {
+            db.execSQL("CREATE INDEX IF NOT EXISTS tasks_created ON tasks(created_at DESC,id DESC)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS tasks_status ON tasks(status,id)")
+            db.execSQL("CREATE INDEX IF NOT EXISTS tasks_record ON tasks(record_id,id DESC)")
+            var migratedBytes=0L
+            db.rawQuery("SELECT id,length(image),created_at,status FROM tasks WHERE image IS NOT NULL",null).use { c ->
+                while(c.moveToNext()) {
+                    val image=LegacyScreenshots.read(db,"tasks","id",c.getLong(0),c.getInt(1))
+                    screenshots.put(imageOwner(c.getLong(0)),image,c.getLong(2),c.getString(3))
+                    db.execSQL("UPDATE tasks SET image=NULL WHERE id=?",arrayOf(c.getLong(0)))
+                    migratedBytes+=image.size
+                }
             }
+            LegacyScreenshots.compact(db,migratedBytes)
         }
-        LegacyScreenshots.compact(db,migratedBytes)
     }
     private val app=context.applicationContext as? net.ankio.ledger.LedgerApp
     override fun onCreate(db:SQLiteDatabase) { db.execSQL("""CREATE TABLE tasks(

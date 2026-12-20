@@ -25,12 +25,16 @@ class LedgerApp : Application() {
         }
         scope.launch {
             try {
+                // Recovery must complete in every process: the recognition queue awaits it.
+                // The destructive governance that follows runs only in the main process so a
+                // :capture process start cannot race it (phase 1 is single-process, so no-op).
                 tasks.recoverInterrupted(preserveCurrentSession=true)
                 taskRecovery.complete(Unit)
             } catch (error: Throwable) {
                 taskRecovery.completeExceptionally(error)
                 throw error
             }
+            if (!isMainProcess) return@launch
             store.readableDatabase
             store.purgeExpiredDeletes().forEach(tasks::deleteForRecord)
             store.pendingDeletion()?.let { deletion ->
@@ -58,6 +62,8 @@ class LedgerApp : Application() {
             }
             screenshots.cleanup();changed();captureQueue.resume()
         }
+        // Bind the AIDL bridge in the main process only. In :capture the bridge is the server.
+        if (isMainProcess) captureClient.connect()
     }
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     internal val taskRecovery = CompletableDeferred<Unit>()
@@ -196,7 +202,17 @@ class LedgerApp : Application() {
     val recognizer by lazy { OcrClient(this) }
     val importer by lazy { ImageImporter(this) }
     val coordinator by lazy { CaptureCoordinator(this) }
+
+    /** Main-process facade for commanding the accessibility service through AIDL. */
+    val captureClient by lazy { net.ankio.ledger.capture.CaptureClient(this) }
+
     fun changed() { revision.value = System.nanoTime(); net.ankio.ledger.widget.LedgerWidgets.requestRefresh(this) }
+}
+
+/** True only in the main app process (not :capture). Used to gate process-specific init. */
+val Context.isMainProcess: Boolean get() {
+    val name = android.app.Application.getProcessName()
+    return name == packageName
 }
 
 val Context.ledger: LedgerApp get() = applicationContext as LedgerApp

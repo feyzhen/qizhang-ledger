@@ -75,7 +75,7 @@ class LedgerWebBridge(private val activity: MainActivity) {
 
     private fun snapshotViewData(month:String,search:String,limit:Int,direction:String,known:String):JSONObject = try {
         val read=LedgerReadView(app.store)
-        val key="${app.revision.value}|$month|$search|$limit|$direction|${System.currentTimeMillis()/30_000}|${app.channels.permitted(ChannelSettings.Channel.OCR)}|${net.ankio.ledger.capture.CaptureRuntime.running}|${net.ankio.ledger.capture.ScreenCaptureService.current!=null}"
+        val key="${app.revision.value}|$month|$search|$limit|$direction|${System.currentTimeMillis()/30_000}|${app.channels.permitted(ChannelSettings.Channel.OCR)}|${app.captureClient.state()}"
         if(known==key)JSONObject().put("ok",true).put("unchanged",true)
         else {
             val view=read.records(month,search,limit=200,direction=direction)
@@ -205,7 +205,8 @@ class LedgerWebBridge(private val activity: MainActivity) {
                 put(JSONObject().put("kind",it.kind).put("label",it.label).put("icon",it.icon))
             } })
             .put("captureHealth",app.captureHealth.snapshot())
-            .put("automationRunning", net.ankio.ledger.capture.CaptureRuntime.running && net.ankio.ledger.capture.ScreenCaptureService.current != null)
+            .put("automationRunning", app.captureClient.state() and net.ankio.ledger.capture.BridgeState.RUNNING != 0 &&
+                app.captureClient.state() and net.ankio.ledger.capture.BridgeState.CONNECTED != 0)
             .put("wechatAutoConsented",app.channels.wechatAutoConsented())
             .put("automatic",JSONObject().put("enabled",app.channels.automaticEnabled()).put("applications",applications))
             .put("screenshotStorage",app.screenshots.stats())
@@ -654,10 +655,10 @@ class LedgerWebBridge(private val activity: MainActivity) {
         onMain {
             if(app.channels.selectedAutoPackages().isEmpty()) {
                 app.channels.setAutomaticEnabled(false)
-                net.ankio.ledger.capture.ScreenCaptureService.current?.cancelAutomaticRecognition()
-                if(!app.channels.captureEnabled())net.ankio.ledger.capture.CaptureRuntime.stopSafely()
+                app.captureClient.cancelAutomaticRecognition(null)
+                if(!app.channels.captureEnabled())app.captureClient.stopSafely()
             }
-            net.ankio.ledger.capture.ScreenCaptureService.current?.checkPaymentPages()
+            app.captureClient.checkPaymentPages()
             app.changed()
         }
         JSONObject().put("ok",true).toString()
@@ -675,8 +676,8 @@ class LedgerWebBridge(private val activity: MainActivity) {
             MintDialog.confirm(activity,"关闭${name}自动识别？","将停止${name}支付成功页自动记账，其他应用与摇一摇的设置保留。","关闭自动识别") {
                 app.channels.setAutoPackage(packageName,false);app.captureQueue.cancelAutomatic(packageName)
                 if(app.channels.selectedAutoPackages().isEmpty())app.channels.setAutomaticEnabled(false)
-                net.ankio.ledger.capture.ScreenCaptureService.current?.checkPaymentPages()
-                if(!app.channels.captureEnabled())net.ankio.ledger.capture.CaptureRuntime.stopSafely()
+                app.captureClient.checkPaymentPages()
+                if(!app.channels.captureEnabled())app.captureClient.stopSafely()
                 app.changed()
             }
         }
@@ -692,9 +693,9 @@ class LedgerWebBridge(private val activity: MainActivity) {
             activity.permissionSetup.startAutomatic()
         } else MintDialog.confirm(activity,"暂停自动识别？","将停止所选应用的支付页面自动识别。摇一摇补录及已有账单会保留。","暂停自动识别") {
             app.channels.setAutomaticEnabled(false)
-            net.ankio.ledger.capture.ScreenCaptureService.current?.cancelAutomaticRecognition()
-            if(app.channels.captureEnabled())runCatching { net.ankio.ledger.capture.CaptureRuntime.refreshHealth() }
-            else net.ankio.ledger.capture.CaptureRuntime.stopSafely()
+            app.captureClient.cancelAutomaticRecognition(null)
+            if(app.channels.captureEnabled())runCatching { app.captureClient.refreshHealth() }
+            else app.captureClient.stopSafely()
             app.changed()
         }
     }
