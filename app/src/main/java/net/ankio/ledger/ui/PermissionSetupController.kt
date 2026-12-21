@@ -71,7 +71,7 @@ internal class PermissionSetupController(private val activity:MainActivity,
     private fun batteryExempt()=activity.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(activity.packageName)
     private fun currentStep():String? = when {
         !app.channels.permitted(ChannelSettings.Channel.OCR) -> "accessibility"
-        net.ankio.ledger.capture.ScreenCaptureService.current==null -> "connection"
+        app.captureClient.state() and net.ankio.ledger.capture.BridgeState.CONNECTED == 0 -> "connection"
         else -> backgroundKeys.firstOrNull { !addressed(it) }
     }
     private fun selectedStep()=currentStep().let { if(it in setOf("accessibility","connection"))it else focusStep?:it }
@@ -103,12 +103,12 @@ internal class PermissionSetupController(private val activity:MainActivity,
             pendingPackage?.let { app.channels.enablePaymentApplication(it) }
             if(app.channels.selectedAutoPackages().isEmpty()) { message="请选择允许自动识别的应用";render();return }
             app.channels.setAutomaticEnabled(true)
-            try { net.ankio.ledger.capture.CaptureRuntime.refreshHealth() }
+            try { app.captureClient.refreshHealth() }
             catch(_:Exception) {
                 net.ankio.ledger.core.PaymentApps.entries.forEach { app.channels.setAutoPackage(it.packageName,it.packageName in before) }
                 app.channels.setAutomaticEnabled(wasEnabled);message="无法启动自动识别，请返回应用重试";app.changed();render();return
             }
-            net.ankio.ledger.capture.ScreenCaptureService.current?.checkPaymentPages()
+            app.captureClient.checkPaymentPages()
         } else if(enableAfter) activity.setupEnableChannel(ChannelSettings.Channel.OCR)
         app.changed();kind="done";message="";render()
     }
@@ -171,7 +171,7 @@ internal class PermissionSetupController(private val activity:MainActivity,
     private fun openBackground(key:String):Boolean {
         if(key=="task_lock") {
             message="请在最近任务中找到柒账，按本机指引检查加锁；无此项可跳过"
-            if(net.ankio.ledger.capture.ScreenCaptureService.current?.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS)==true)return true
+            if(app.captureClient.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_RECENTS))return true
         }
         val intent=when {
             key=="battery" -> if(batteryExempt())Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS) else BackgroundBatteryPolicy.request(activity.packageName)

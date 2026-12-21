@@ -320,7 +320,7 @@ object DiagnosticsBundle {
             .put("ocr", perm.optJSONObject("channels")?.optJSONObject("ocr") ?: JSONObject())
             .put("automatic", perm.optJSONObject("automatic") ?: JSONObject())
             .put("captureHealth", perm.optJSONObject("captureHealth") ?: JSONObject())
-            .put("shakeRuntime", runCatching { app.shakeRuntime.snapshot() }.getOrDefault(JSONObject()))
+            .put("shakeRuntime", runCatching { app.captureClient.shakeJson() }.getOrDefault(JSONObject()))
             .put("wechatPaymentMonitor", perm.optJSONObject("wechatPaymentMonitor") ?: JSONObject())
             .put("lastChannelStatus", runCatching { app.channels.lastStatus() }.getOrDefault(""))
         val attempts = runCatching { app.tasks.diagnosticExport() }.getOrElse { JSONArray() }

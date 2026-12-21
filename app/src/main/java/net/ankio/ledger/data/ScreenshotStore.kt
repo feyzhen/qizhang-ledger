@@ -14,6 +14,7 @@ class ScreenshotStore internal constructor(context: Context, namespace: String =
     SQLiteOpenHelper(context, "$namespace.db", null, 1) {
     private val directory = File(context.filesDir, namespace).apply { check(isDirectory || mkdirs()) }
     private val preferences = context.getSharedPreferences("${namespace}_policy", Context.MODE_PRIVATE)
+    init { runCatching { setWriteAheadLoggingEnabled(true) } }
 
     override fun onCreate(db: SQLiteDatabase) {
         db.execSQL("CREATE TABLE assets (hash TEXT PRIMARY KEY NOT NULL, bytes INTEGER NOT NULL)")

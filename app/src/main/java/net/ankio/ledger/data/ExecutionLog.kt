@@ -9,6 +9,7 @@ import org.json.JSONObject
 
 /** Explicitly enabled, bounded, local troubleshooting session; never sent automatically. */
 class ExecutionLog(context:Context,name:String="execution-log.db",private val now:()->Long=System::currentTimeMillis):SQLiteOpenHelper(context,name,null,1) {
+    init { runCatching { setWriteAheadLoggingEnabled(true) } }
     override fun onCreate(db:SQLiteDatabase) {
         db.execSQL("CREATE TABLE session (id INTEGER PRIMARY KEY, started INTEGER NOT NULL, until_ms INTEGER NOT NULL)")
         db.execSQL("CREATE TABLE events (id INTEGER PRIMARY KEY AUTOINCREMENT, at_ms INTEGER NOT NULL, channel TEXT NOT NULL, stage TEXT NOT NULL, outcome TEXT NOT NULL, details TEXT NOT NULL)")

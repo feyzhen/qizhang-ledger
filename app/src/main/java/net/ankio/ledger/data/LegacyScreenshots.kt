@@ -1,7 +1,11 @@
 package net.ankio.ledger.data
 
+import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteException
+import java.io.File
+import java.io.RandomAccessFile
+import java.nio.channels.FileLock
 
 /** Chunked reads support old 5 MiB BLOBs larger than Android's default cursor window. */
 internal object LegacyScreenshots {
@@ -24,6 +28,25 @@ internal object LegacyScreenshots {
         if(migratedBytes<1024*1024 || db.inTransaction())return
         try { db.execSQL("VACUUM") } catch(_:SQLiteException) {
             // A concurrent connection can be busy. Free pages remain reusable without data loss.
+        }
+    }
+
+    private val monitor = Any()
+
+    /**
+     * Run a one-time schema/data migration under a file lock so the UI and :capture processes
+     * cannot both execute it. The in-process monitor guards reentrant opens within one JVM.
+     */
+    inline fun <T> withMigrationLock(context: Context, name: String, block: () -> T): T? {
+        synchronized(monitor) {
+            val file = File(context.filesDir, ".migration-lock-$name")
+            val channel = runCatching { RandomAccessFile(file, "rw").channel }.getOrNull() ?: return null
+            val lock: FileLock? = runCatching { channel.lock() }.getOrNull()
+            if (lock == null) { runCatching { channel.close() }; return null }
+            try { return block() } finally {
+                runCatching { lock.release() }
+                runCatching { channel.close() }
+            }
         }
     }
 }
