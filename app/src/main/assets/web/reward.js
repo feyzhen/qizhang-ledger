@@ -8,7 +8,8 @@ const RewardUI = (() => {
   const esc = value => (typeof escapeText === 'function'
     ? escapeText(value)
     : String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch])));
-  const LIMITS = { name: 24, note: 80, date: 10, amount: 12 };
+  const LIMITS = { name: 24, note: 80, date: 10, amount: 12, avatar: 120 };
+  const AVATAR_PATH = /^reward\/avatar-[A-Za-z0-9._-]+\.(png|jpe?g|webp)$/i;
   let returnFocus = null;
 
   const clean = (value, max) => String(value == null ? '' : value).replace(/\s+/g, ' ').trim().slice(0, max);
@@ -26,7 +27,8 @@ const RewardUI = (() => {
         name,
         note: clean(item.note, LIMITS.note),
         date: clean(item.date, LIMITS.date),
-        amount: clean(item.amount, LIMITS.amount)
+        amount: clean(item.amount, LIMITS.amount),
+        avatar: AVATAR_PATH.test(String(item.avatar || '').trim()) ? String(item.avatar).trim() : ''
       });
     }
     return list;
@@ -44,8 +46,11 @@ const RewardUI = (() => {
     }
     box.innerHTML = list.map(item => {
       const meta = [item.date, item.amount ? `赞赏 ${item.amount}` : ''].filter(Boolean);
+      const avatar = item.avatar
+        ? `<span class="reward-avatar has-photo" aria-hidden="true"><img alt="" decoding="async" loading="lazy" src="${esc(item.avatar)}"/></span>`
+        : `<span class="reward-avatar" aria-hidden="true">${esc(Array.from(item.name)[0] || '心')}</span>`;
       return `<div class="reward-supporter">
-        <span class="reward-avatar" aria-hidden="true">${esc(Array.from(item.name)[0] || '心')}</span>
+        ${avatar}
         <div class="reward-supporter-body">
           <b>${esc(item.name)}</b>
           ${item.note ? `<p>${esc(item.note)}</p>` : ''}
