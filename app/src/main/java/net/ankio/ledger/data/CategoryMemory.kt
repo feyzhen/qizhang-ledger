@@ -67,9 +67,17 @@ object CategoryMemory {
         else -> 0
     }
 
+    /** 转账/收款类商户不套用历史分类，避免催收话术被误记为餐饮等消费分类。 */
+    private fun isTransferMerchant(name:String):Boolean {
+        val compact=name.filterNot(Char::isWhitespace)
+        return compact.contains("转账") || compact.contains("确认收款") || compact.contains("汇入汇款") ||
+            compact.contains("他人转入") || compact.contains("转给他人") || compact.contains("收款人")
+    }
+
     /** Returns the most likely previous category, or null when no similar bill is known. */
     @Synchronized fun recall(context:Context,store:LedgerStore,direction:Direction,merchant:String,amountCents:Long):String? {
         val query=normalize(merchant);if(query.isEmpty())return null
+        if(isTransferMerchant(query))return null
         var bestScore=0;var bestAt=Long.MIN_VALUE;var bestCategory:String?=null
         for(e in load(context)) {
             if(e.direction!=direction.name)continue

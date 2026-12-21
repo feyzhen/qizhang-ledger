@@ -107,7 +107,14 @@ object MerchantIconCropper {
                     val w = (src.width() * scale).toInt().coerceAtLeast(1)
                     val h = (src.height() * scale).toInt().coerceAtLeast(1)
                     val canvas = Canvas(icon)
-                    canvas.drawColor(Color.WHITE)
+                    // 按 logo 自身的页面底色填充：白底仍为白，黑底/深色卡片保持深色，
+                    // 避免深色主题下白色方块突兀，也避免黑底 logo 被强制白底后丢失对比度。
+                    val edge = java.util.ArrayList<Int>()
+                    for (x in src.left until src.right) { edge.add(original.getPixel(x, src.top)); edge.add(original.getPixel(x, src.bottom-1)) }
+                    for (y in src.top+1 until src.bottom-1) { edge.add(original.getPixel(src.left, y)); edge.add(original.getPixel(src.right-1, y)) }
+                    fun median(channel: (Int) -> Int) = edge.map(channel).sorted()[edge.size/2]
+                    val surface = Color.rgb(median(Color::red), median(Color::green), median(Color::blue))
+                    canvas.drawColor(surface)
                     canvas.drawBitmap(original, src, Rect((128-w)/2, (128-h)/2, (128+w)/2, (128+h)/2), Paint(Paint.FILTER_BITMAP_FLAG))
                     if (!hasDetail(icon)) return rejected("no_detail")
                     val bytes=MerchantIconEncoding.encode(icon) ?:return rejected("encode_failed")

@@ -68,14 +68,21 @@ object LocalIconLocator {
             LocalIconResult(c, selected, reason, SystemClock.elapsedRealtime() - started)
         if (Regex("保存修改|编辑记账信息|删除账单").containsMatchIn(compact(ocr.rawText)))
             return done(emptyList(), null, "ledger_editor_not_payment_source")
-        if (bg.min()<210 && edge.count { difference(it,bg)<=30 }<edge.size*.8)
-            return done(emptyList(), null, "unsupported_background")
+        // 浅色卡片上的白底 logo：边缘采样可能混入卡片灰色，导致背景被误判为「照片背景」。
+        // 只有当边缘颜色高度分散（真正的照片/渐变）时才拒绝，纯色浅底与白底一律继续定位。
+        if (bg.min()<210 && edge.count { difference(it,bg)<=30 }<edge.size*.8) {
+            val nearBg = edge.count { difference(it,bg)<=60 }
+            if (nearBg < edge.size*.72) return done(emptyList(), null, "unsupported_background")
+        }
         val yStart = (h * .06).toInt()
         val yEnd = minOf((h * .65).toInt(), (w * 1.65).toInt()).coerceAtMost(h)
         val mask = ByteArray(w * h)
+        // 白底 logo 的图案（如黄色/橙色品牌色）与纯白背景差异较小，
+        // 原阈值 18 会把它们当作背景而漏掉；浅色页面用更低的阈值。
+        val inkThreshold = if (bg.min() >= 210) 10 else 18
         for (y in yStart until yEnd) for (x in 0 until w) {
             val c = pixels[y*w+x]
-            if (difference(c,bg) > 18)
+            if (difference(c,bg) > inkThreshold)
                 mask[y*w+x] = 1
         }
         val queue = IntArray(w * maxOf(1, yEnd-yStart))

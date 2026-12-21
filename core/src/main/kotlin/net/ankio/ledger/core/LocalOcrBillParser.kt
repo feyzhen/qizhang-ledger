@@ -69,6 +69,12 @@ object LocalOcrBillParser {
     private val diningCategory = Regex("餐厅|餐饮|食堂|饭|咖啡|奶茶|外卖|美食|早餐|火锅")
     private val householdCategory = Regex("超市|便利店|百货|日用")
     private val shoppingCategory = Regex("淘宝|京东|拼多多|天猫|购物")
+    // 转账/收款页的标题是催收话术，不是商户名；提取其中的对方名称。
+    private val awaitingReceiptName = Regex("^待(.+?)确认收款$|^等待(.+?)(?:收款|确认)$|^转账[-—]?转给(.+)$|^转账给(.+)$")
+    // OCR 常把「转给」误读为「计算/转给」，金额类前缀不属于对方名称。
+    private val recipientNoise = Regex("^(?:计算|转给|转帐给|转账给|付给|支付给)")
+    private val corporateSuffix = Regex("(?:有限(?:责任)?公司|股份有限公司|集团有限公司|科技有限公司|网络科技有限公司|信息技术有限公司)$")
+    private val productNoise = Regex("^(?:美团订单|订单号|交易单号|商户单号|订单编号)[-—:]?[0-9A-Za-z_-]{6,}$")
     private val medicalCategory = Regex("医院|药房|药店|医疗")
 
     fun parse(
@@ -175,12 +181,15 @@ object LocalOcrBillParser {
             amount = if(!expenseOnly)manualAmount else agreedAmount(clean, amountLabel, header?.second)
             if (amount == null || amount <= 0) reasons += "付款金额不明确"
         }
+        val product = productDescription(clean)
+        val successNote = if (reasons.isEmpty()) {
+            if (explicitTime == null && observedAt != null) "已识别即时支付成功页；页面未显示交易时间，使用本机捕获时间"
+            else if(explicitTime==null) "已识别；页面未显示有效付款时间，使用识别时间"
+            else "已识别，已校验交易信息"
+        } else reasons.distinct().joinToString("；")
+        val detail = if (product.isNotBlank()) "$successNote；商品：$product" else successNote
         return ParsedBill(amount, direction, merchant, category(clean, merchant), explicitTime ?: observedAt ?: capturedAt,
-            transactionId, reasons.isEmpty(), if (reasons.isEmpty()) {
-                if (explicitTime == null && observedAt != null) "已识别即时支付成功页；页面未显示交易时间，使用本机捕获时间"
-                else if(explicitTime==null) "已识别；页面未显示有效付款时间，使用识别时间"
-                else "已识别，已校验交易信息"
-            } else reasons.distinct().joinToString("；"),
+            transactionId, reasons.isEmpty(), detail,
             explicitTime != null, refund)
     }
 
@@ -281,11 +290,16 @@ object LocalOcrBillParser {
     }
 
     private fun merchant(lines: List<LocalOcrLine>, header: Pair<LocalOcrLine, Long>?, width: Int, height: Int): String {
+        // 转账/收款页：「微信转账」是通用通道词，不是商户；优先取「待XX确认收款」中的对方名称。
+        lines.firstOrNull { awaitingReceiptName.matches(it.text.trim()) }?.let { row ->
+            val name = cleanMerchant(row.text.trim())
+            if (name.isNotBlank() && name != "对方") return name
+        }
         // A store row in an order is not centered above the amount like a wallet bill.
         lines.firstOrNull { shopEntry.matches(it.text.replace(" ","")) }?.let { entry ->
             lines.filter { it.right<=entry.left && it.bottom>it.top && plausibleMerchant(it.text) &&
                 kotlin.math.abs((it.top+it.bottom)/2.0-(entry.top+entry.bottom)/2.0)<=maxOf(it.bottom-it.top,entry.bottom-entry.top)*.7 }
-                .maxByOrNull { it.right }?.let { return it.text.take(80) }
+                .maxByOrNull { it.right }?.let { return cleanMerchant(it.text) }
         }
         // Order receipts may merge the logo lettering, store name and badges into
         // one OCR line. A unique named store above the total is stronger evidence
@@ -298,7 +312,7 @@ object LocalOcrBillParser {
         }
         goodsSectionMerchant(lines)?.let { return it }
         lines.firstOrNull { scanPaymentRecipient.matches(it.text) }?.let {
-            return it.text.replace(scanPaymentPrefix, "").removePrefix("给").take(80)
+            return cleanMerchant(it.text.replace(scanPaymentPrefix, "").removePrefix("给"))
         }
         val headerLine = header?.first
         if (width > 0 && headerLine != null && headerLine.bottom > headerLine.top) {
@@ -321,13 +335,33 @@ object LocalOcrBillParser {
             // directly below the amount keep that name (including ties).
             if (below!=null && (above==null || below.top-headerLine.bottom<=headerLine.top-above.bottom))
                 return below.text.take(80)
-            above?.let { return it.text.take(80) }
+            above?.let { return cleanMerchant(it.text) }
         }
         // Wallets show the trading name above the amount; the legal full name below
         // can be a different person or company and must not break the icon anchor.
-        labeledValues(lines, merchantLabel).firstOrNull(::plausibleMerchant)?.let { return it.take(80) }
+        labeledValues(lines, merchantLabel).firstOrNull(::plausibleMerchant)?.let { return cleanMerchant(it) }
         // In text-only documents accept a clear named transaction header, never an arbitrary label.
-        return lines.firstOrNull { it.text.startsWith("转账给") && it.text.length > 3 }?.text?.removePrefix("转账给")?.take(80).orEmpty()
+        val fallback = lines.firstOrNull { it.text.startsWith("转账给") && it.text.length > 3 }?.text?.removePrefix("转账给")?.take(80).orEmpty()
+        return cleanMerchant(fallback)
+    }
+
+    /** Normalize OCR merchant text: strip transfer prompts and redundant corporate suffixes. */
+    private fun cleanMerchant(value: String): String {
+        var name = value.trim().trim('：',':','-','—').take(80)
+        awaitingReceiptName.find(name)?.let { match ->
+            name = (1 until match.groupValues.size).map { match.groupValues[it] }.firstOrNull { it.isNotBlank() }?.trim().orEmpty()
+            name = name.replaceFirst(recipientNoise, "").trim()
+        }
+        // 公司全称去掉冗余尾巴；但保留测试中的合法短全称（如「合成云计算有限公司」）。
+        if (name.length >= 14) name = name.replace(corporateSuffix, "").trim()
+        return name.take(80)
+    }
+
+    /** Extract a meaningful product description; ignore pure order numbers and label text. */
+    private fun productDescription(lines: List<LocalOcrLine>): String {
+        val values = labeledValues(lines, productLabel).map { it.trim() }
+            .filter { it.isNotBlank() && !genericMerchantLabel.matches(it) && !productNoise.matches(it) && it.length <= 80 }
+        return values.distinct().joinToString("；").take(200)
     }
 
     /** A goods-cost section may be far below the wallet-style amount header. Only

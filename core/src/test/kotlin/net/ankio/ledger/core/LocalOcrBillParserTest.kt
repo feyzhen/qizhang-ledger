@@ -190,6 +190,29 @@ class LocalOcrBillParserTest {
         assertTrue(result.timeExplicit)
     }
 
+    @Test fun transferPromptAndLongCompanyMerchantAreCleaned() {
+        // 微信转账页的「待XX确认收款」是催收话术，不应成为商户名。
+        val transfer = parse("转账成功", "待电信2604补石振确认收款", "转账金额：28.00元", "转账时间：2026年12月21日 12:48:44", expenseOnly = true)
+        assertNotNull(transfer)
+        assertEquals("电信2604补石振", transfer!!.merchant)
+        // 过长公司名去掉冗余尾巴，短公司名保持完整。
+        val company = LocalOcrBillParser.parse(listOf(
+            line("无锡小净共享网络科技有限公司", 200, 330, 420), line("-2.50", 300, 440, 240, 90),
+            line("支付成功", 420, 700), line("商品", 60, 900, 180), line("洗衣机", 400, 900)),
+            900, 1800, now, now, expenseOnly = true, origin = "manual:shake")!!
+        assertTrue(company.merchant, company.merchant.length <= 14)
+        assertFalse(company.merchant, company.merchant.contains("有限公司"))
+    }
+
+    @Test fun meaningfulProductDescriptionIsKeptButOrderNumbersAreIgnored() {
+        val netease = parse("支付成功", "-5.00", "网易云音乐主站", "商品", "网易云音乐-会员自动续费", "商户全称", "杭州乐读科技有限公司")
+        assertNotNull(netease)
+        assertTrue("商品描述未保留", netease!!.reason.contains("商品：网易云音乐-会员自动续费"))
+        val meituan = parse("支付成功", "-136.79", "美团", "商品", "美团订单-261205111003000130930645349447")
+        assertNotNull(meituan)
+        assertFalse("订单号应被忽略", meituan!!.reason.contains("商品："))
+    }
+
     @Test fun scanPaymentNamedRecipientIsNotMistakenForIncome() {
         val result = parse("扫二维码付款-给示例收款人", "支付成功", "收款方备注", "二维码收款", "-0.01", "转账时间", "2026年10月17日 02:32:51")!!
         assertEquals("示例收款人", result.merchant)
