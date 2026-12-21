@@ -192,6 +192,7 @@ class LedgerApp : Application() {
     val channels by lazy { ChannelSettings(this) }
     val shakeRuntime by lazy { net.ankio.ledger.capture.ShakeRuntime(this) }
     val captureHealth by lazy { net.ankio.ledger.capture.CaptureHealth(this) }
+    val keepAliveSettings by lazy { net.ankio.ledger.keepalive.KeepAliveSettings(this) }
     val recognitionSession by lazy { RecognitionSession(this) }
     val recognizer by lazy { OcrClient(this) }
     val importer by lazy { ImageImporter(this) }

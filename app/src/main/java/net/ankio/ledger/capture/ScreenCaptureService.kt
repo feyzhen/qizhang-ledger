@@ -5,14 +5,19 @@ import android.accessibilityservice.AccessibilityServiceInfo
 import android.content.Intent
 import android.graphics.Bitmap
 import android.os.Build
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.view.Display
 import android.view.accessibility.AccessibilityEvent
 import android.view.accessibility.AccessibilityWindowInfo
 import kotlinx.coroutines.*
+import net.ankio.ledger.keepalive.KeepAliveController
+import net.ankio.ledger.keepalive.KeepAliveOverlay
 import net.ankio.ledger.ocr.RecognitionException
 import net.ankio.ledger.core.*
 import net.ankio.ledger.ledger
+import org.json.JSONObject
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.coroutines.resumeWithException
 
@@ -26,6 +31,11 @@ open class ScreenCaptureService:AccessibilityService() {
     private val knownWindows=java.util.concurrent.ConcurrentHashMap<Int,String>()
     private val windowProbe=CaptureProbe()
     private val rootProbe=CaptureProbe()
+    private val keepAliveHandler=Handler(Looper.getMainLooper())
+    private var keepAliveOverlay:KeepAliveOverlay?=null
+    private var keepAliveOverlayAttempt=0
+    @Volatile private var releasing=false
+    private val keepAliveOverlayRetry=object:Runnable { override fun run() { syncKeepAliveOverlayNow() } }
     private val paymentMonitor by lazy { PaymentPageMonitor(this,::captureAutomatic) }
     internal var processorFactory:()->CaptureProcessor={ CaptureProcessor(ledger) }
     @Volatile private var activeAutomatic:Boolean?=null
@@ -94,6 +104,8 @@ open class ScreenCaptureService:AccessibilityService() {
         current=this
         CaptureRuntime.attach(this)
         CaptureRuntime.refreshHealth()
+        syncKeepAliveOverlay()
+        KeepAliveController.refresh(ledger)
         // The OS may rebind accessibility while our Activity is closed after reclaiming
         // the process. Restore only previously enabled capture, without requiring an app visit.
         connectionRestore?.cancel()
@@ -346,18 +358,56 @@ open class ScreenCaptureService:AccessibilityService() {
     /** Also used by disk-backed jobs resumed without a new foreground capture callback. */
     internal fun showQueuedFeedback(message:String,loading:Boolean,recordId:Long?)=feedback(message,loading,recordId)
     override fun onInterrupt() { cancelAcquisition() }
+    internal fun keepAliveOverlayAttached()=keepAliveOverlay?.isAttached==true
+    /** Thread-safe reconciliation of the transparent accessibility overlay. */
+    internal fun syncKeepAliveOverlay() {
+        if(Looper.myLooper()==Looper.getMainLooper())syncKeepAliveOverlayNow()
+        else keepAliveHandler.post { syncKeepAliveOverlayNow() }
+    }
+    private fun syncKeepAliveOverlayNow() {
+        if(current!==this || releasing) { hideKeepAliveOverlay();return }
+        if(!ledger.keepAliveSettings.canOverlay() || !ledger.channels.captureEnabled() || !ledger.channels.permitted(ChannelSettings.Channel.OCR)) { hideKeepAliveOverlay();return }
+        if(keepAliveOverlay?.isAttached==true)return
+        keepAliveHandler.removeCallbacks(keepAliveOverlayRetry)
+        keepAliveOverlay?.close();keepAliveOverlay=null
+        val overlay=KeepAliveOverlay(this)
+        if(overlay.attach()) {
+            keepAliveOverlay=overlay;keepAliveOverlayAttempt=0
+            ledger.executionLog.event("system","keep_alive","overlay_attached")
+        } else if(keepAliveOverlayAttempt<OVERLAY_RETRY_DELAYS.size) {
+            val delayMs=OVERLAY_RETRY_DELAYS[keepAliveOverlayAttempt]
+            keepAliveOverlayAttempt++
+            ledger.executionLog.event("system","keep_alive","overlay_attach_failed",JSONObject().put("attempt",keepAliveOverlayAttempt).put("error",overlay.lastError))
+            keepAliveHandler.postDelayed(keepAliveOverlayRetry,delayMs)
+        }
+    }
+    private fun hideKeepAliveOverlay() {
+        keepAliveHandler.removeCallbacks(keepAliveOverlayRetry)
+        keepAliveOverlayAttempt=0
+        val overlay=keepAliveOverlay?:return
+        keepAliveOverlay=null
+        val wasAttached=overlay.isAttached
+        overlay.close()
+        if(wasAttached) {
+            ledger.executionLog.event("system","keep_alive","overlay_removed")
+        }
+    }
     private fun releaseConnection() {
+        releasing=true
+        hideKeepAliveOverlay()
         connectionRestore?.cancel();connectionRestore=null
         captureServiceStopped();knownWindows.clear()
         ledger.captureHealth.suspendForMissingPermission()
         CaptureRuntime.detach(this)
         if(current===this)current=null
         ledger.changed()
+        KeepAliveController.refresh(ledger)
     }
     override fun onUnbind(intent:Intent?):Boolean { releaseConnection();return super.onUnbind(intent) }
     override fun onDestroy() { releaseConnection();paymentMonitor.close();windowProbe.close();rootProbe.close();super.onDestroy() }
     companion object {
         val PACKAGES=PaymentApps.entries.map { it.packageName }.toSet()
+        private val OVERLAY_RETRY_DELAYS=longArrayOf(250,750,1500)
         @Volatile var current:ScreenCaptureService?=null;private set
     }
 }

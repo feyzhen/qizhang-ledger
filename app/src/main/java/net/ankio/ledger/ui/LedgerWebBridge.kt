@@ -802,6 +802,10 @@ class LedgerWebBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun diagnostics() = onMain { activity.showDiagnostics() }
 
+    /** Opens the native background keep-alive settings sheet from the settings list. */
+    @JavascriptInterface
+    fun keepAliveSettings() = onMain { activity.showKeepAliveSettings() }
+
     /** Clears every bill after the web double confirmation; returns the removed count. */
     @JavascriptInterface
     fun clearBills(): String = try {

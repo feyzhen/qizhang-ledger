@@ -592,6 +592,10 @@ function openDiagnostics(){
  if(native?.diagnostics){native.diagnostics();return}
  notify('请在 Android 应用中查看问题诊断');
 }
+function openKeepAlive(){
+ if(native?.keepAliveSettings){native.keepAliveSettings();return}
+ notify('请在 Android 应用中查看后台保活');
+}
 function confirmClearBills(){
  if(!native?.clearBills){notify('请在 Android 应用中清空账单');return}
  showSheet('清空全部账单',`<p class="sheet-copy">将删除全部账单流水，资金账户、分类与设置会保留。此操作不可撤销，建议先做一次完整备份。</p><button type="button" class="sheet-row" id="clear-backup"><span><b>先导出完整备份</b><small>前往「备份与恢复」导出 ZIP</small></span><span aria-hidden="true">›</span></button><button type="button" class="sheet-row sheet-row-danger" id="clear-continue"><span><b>我已了解，继续</b><small>下一步需要再次确认</small></span><span aria-hidden="true">›</span></button>`);

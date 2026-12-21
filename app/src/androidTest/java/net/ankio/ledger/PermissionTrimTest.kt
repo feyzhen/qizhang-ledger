@@ -12,6 +12,7 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import net.ankio.ledger.capture.*
+import net.ankio.ledger.keepalive.KeepAliveController
 import net.ankio.ledger.ui.MainActivity
 import org.junit.Assert.*
 import org.junit.Test
@@ -19,7 +20,7 @@ import org.junit.runner.RunWith
 
 @RunWith(AndroidJUnit4::class)
 class PermissionTrimTest {
-    @Test fun recognitionNeedsNoForegroundServiceOrOverlayPermission() {
+    @Test fun recognitionUsesNoOverlayPermissionOrNotificationsWhenKeepAliveIsDisabled() {
         val instrumentation=InstrumentationRegistry.getInstrumentation()
         val automation=instrumentation.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
         val app=ApplicationProvider.getApplicationContext<LedgerApp>()
@@ -29,6 +30,11 @@ class PermissionTrimTest {
         val shake=app.channels.enabled(ChannelSettings.Channel.OCR)
         val automatic=app.channels.automaticEnabled();val packages=app.channels.selectedAutoPackages()
         val prefs=app.getSharedPreferences("background_setup",0);val previous=prefs.all
+        val feedback=app.getSharedPreferences("notification_feedback",0);val feedbackPrevious=feedback.all
+        feedback.edit().putBoolean("requested",true).commit()
+        val keepAlive=app.getSharedPreferences("keep_alive",0);val keepAlivePrevious=keepAlive.all
+        keepAlive.edit().clear().putBoolean("enabled",false).commit()
+        KeepAliveController.refresh(app)
         fun waitFor(test:()->Boolean) { val until=SystemClock.elapsedRealtime()+7000;while(!test() && SystemClock.elapsedRealtime()<until)SystemClock.sleep(80);assertTrue(test()) }
         fun screenshot(name:String) {
             val bitmap=automation.takeScreenshot()!!
@@ -59,11 +65,10 @@ class PermissionTrimTest {
                 automation.performGlobalAction(1)
                 val requested=app.packageManager.getPackageInfo(app.packageName,PackageManager.GET_PERMISSIONS).requestedPermissions.orEmpty().toSet()
                 assertFalse("Recognition does not need an overlay",requested.contains("android.permission.SYSTEM_ALERT_WINDOW"))
-                // Native live results optionally use notifications; sensor listening
-                // itself still runs without a foreground service or notification.
-                assertFalse("No separate foreground service is needed",requested.contains("android.permission.FOREGROUND_SERVICE"))
-                assertFalse(requested.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE"))
-                assertTrue("Recognition must not post notifications",app.getSystemService(NotificationManager::class.java).activeNotifications.isEmpty())
+                // Background keep-alive is an optional special-use foreground service that
+                // can be switched off; recognition itself still needs no overlay permission.
+                assertTrue("Background keep-alive must declare its foreground-service permissions",requested.contains("android.permission.FOREGROUND_SERVICE") && requested.contains("android.permission.FOREGROUND_SERVICE_SPECIAL_USE"))
+                assertTrue("Recognition must not post notifications when keep-alive is disabled",app.getSystemService(NotificationManager::class.java).activeNotifications.isEmpty())
                 scenario.onActivity { it.permissionSetup.startAutomatic("com.tencent.mm") }
                 web.await("document.querySelector('#setup-title')?.textContent==='设置已就绪'")
                 val summary=web.text("document.querySelector('#detailContent').textContent")
@@ -95,6 +100,9 @@ class PermissionTrimTest {
             net.ankio.ledger.core.PaymentApps.entries.forEach { app.channels.setAutoPackage(it.packageName,it.packageName in packages) }
             app.channels.setAutomaticEnabled(automatic)
             prefs.edit().clear().commit();val edit=prefs.edit();previous.forEach { (key,value)->if(value is Boolean)edit.putBoolean(key,value) };edit.commit()
+            feedback.edit().clear().commit();val feedbackEdit=feedback.edit();feedbackPrevious.forEach { (key,value)->if(value is Boolean)feedbackEdit.putBoolean(key,value) };feedbackEdit.commit()
+            keepAlive.edit().clear().commit();val keepAliveEdit=keepAlive.edit();keepAlivePrevious.forEach { (key,value)->if(value is Boolean)keepAliveEdit.putBoolean(key,value) };keepAliveEdit.commit()
+            KeepAliveController.refresh(app)
             automation.dropShellPermissionIdentity();app.changed()
         }
     }

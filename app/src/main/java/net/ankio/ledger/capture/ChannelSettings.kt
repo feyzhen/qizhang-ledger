@@ -38,12 +38,14 @@ class ChannelSettings(private val context: Context) {
         set(Channel.OCR,false)
         setAutomaticEnabled(false)
         selectedAutoPackages().forEach { setAutoPackage(it,false) }
+        keepAliveChanged()
     }
     fun automaticGeneration(packageName:String)=automaticGenerations[packageName]?:0L
     @Synchronized fun setAutomaticEnabled(enabled:Boolean) {
         if(enabled==automaticEnabled())return
         net.ankio.ledger.core.PaymentApps.entries.forEach { automaticGenerations[it.packageName]=automaticGeneration(it.packageName)+1 }
         preferences.edit().putBoolean("automatic_enabled",enabled).apply()
+        keepAliveChanged()
     }
     @Synchronized fun setAutoPackage(packageName:String,enabled:Boolean) {
         require(net.ankio.ledger.core.PaymentApps.entries.any { it.packageName==packageName })
@@ -52,6 +54,7 @@ class ChannelSettings(private val context: Context) {
         if(enabled)selected.add(packageName) else selected.remove(packageName)
         automaticGenerations[packageName]=automaticGeneration(packageName)+1
         preferences.edit().putStringSet("auto_apps_v1",selected).apply()
+        keepAliveChanged()
     }
     fun wechatAutoConsented()="com.tencent.mm" in selectedAutoPackages() && automaticEnabled()
     fun wechatAutoEnabled()=autoAllowed("com.tencent.mm")
@@ -65,6 +68,11 @@ class ChannelSettings(private val context: Context) {
         generations[channel] = generation(channel) + 1
         preferences.edit().putBoolean(channel.key, enabled).apply()
         (context.applicationContext as? net.ankio.ledger.LedgerApp)?.executionLog?.event(channel.key,"switch",if(enabled)"enabled" else "disabled")
+        keepAliveChanged()
+    }
+    private fun keepAliveChanged() {
+        val app=context.applicationContext as? net.ankio.ledger.LedgerApp ?: return
+        net.ankio.ledger.keepalive.KeepAliveController.refresh(app)
     }
     fun generation(channel: Channel): Long = generations[channel] ?: 0L
     fun status(message: String) { preferences.edit().putString("last_status", message).apply() }

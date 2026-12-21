@@ -3,6 +3,7 @@ package net.ankio.ledger.ui
 import android.app.UiModeManager
 import android.app.Activity
 import android.content.Context
+import android.content.pm.PackageManager
 import android.content.res.Configuration
 import android.content.Intent
 import android.graphics.Color
@@ -28,6 +29,7 @@ import net.ankio.ledger.capture.CaptureRuntime
 import net.ankio.ledger.capture.ScreenCaptureService
 import net.ankio.ledger.core.RecordState
 import net.ankio.ledger.data.*
+import net.ankio.ledger.keepalive.KeepAliveController
 import net.ankio.ledger.ledger
 import org.json.JSONObject
 import java.io.ByteArrayInputStream
@@ -50,6 +52,8 @@ class MainActivity : Activity() {
     private var pendingRecordId:Long?=null
     private var pendingPage:String?=null
     private var pendingChannel: ChannelSettings.Channel? = null
+    private var pendingKeepAlive=false
+    private var keepAliveDialog:KeepAliveSettingsDialog?=null
     internal val permissionSetup by lazy { PermissionSetupController(this) }
     internal val billReports by lazy { BillReportController(this) }
     @Volatile private var savedPageState: String? = null
@@ -73,6 +77,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         billReports.restore()
         pendingCaptureRepair=intent.action==net.ankio.ledger.capture.CaptureHealth.REPAIR
+        pendingKeepAlive=intent.action==KeepAliveController.ACTION_OPEN_KEEP_ALIVE
         pendingRecordId=savedInstanceState?.getLong("pendingRecordId",0)?.takeIf { it>0 }
             ?:intent.takeIf { it.action==OPEN_RECORD }?.getLongExtra("recordId",0)?.takeIf { it>0 }
         pendingPage=savedInstanceState?.getString("pendingPage")
@@ -211,6 +216,30 @@ class MainActivity : Activity() {
         }
     }
 
+    internal fun requestKeepAliveNotificationPermission() {
+        if(Build.VERSION.SDK_INT<33 || isFinishing || isDestroyed)return
+        if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)return
+        runCatching { requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS),REQUEST_KEEP_ALIVE_NOTIFICATION) }
+    }
+
+    private fun maybeRequestKeepAliveNotificationPermission() {
+        if(Build.VERSION.SDK_INT !in 33..35)return
+        val settings=ledger.keepAliveSettings
+        if(!settings.enabled || !settings.notificationEnabled || !ledger.channels.captureEnabled())return
+        if(checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED)return
+        val prefs=getSharedPreferences("keep_alive",MODE_PRIVATE)
+        if(prefs.getBoolean("notification_permission_asked",false))return
+        prefs.edit().putBoolean("notification_permission_asked",true).apply()
+        requestKeepAliveNotificationPermission()
+    }
+
+    internal fun showKeepAliveSettings() {
+        if(isFinishing || isDestroyed)return
+        keepAliveDialog?.dismiss()
+        KeepAliveController.refresh(this)
+        keepAliveDialog=KeepAliveSettingsDialog(this) { keepAliveDialog=null }.also { it.show() }
+    }
+
     private fun renderImportState(state: ImageImportState) {
         if (!ready) return
         when (state) {
@@ -328,6 +357,10 @@ class MainActivity : Activity() {
         // Restore a previously enabled listener after an update/process stop. No new consent.
         captureRestoreResumed=true;restoreEnabledCapture(++captureRestoreEpoch)
         if(ledger.executionLog.active())ledger.executionLog.event("system","permissions","activity_resumed",net.ankio.ledger.data.RecognitionDiagnostics.permissions(ledger))
+        KeepAliveController.refresh(this)
+        maybeRequestKeepAliveNotificationPermission()
+        if(pendingKeepAlive) { pendingKeepAlive=false; showKeepAliveSettings() }
+        keepAliveDialog?.let { if(it.isShowing) it.refresh() else keepAliveDialog=null }
         pendingChannel?.let { channel ->
             pendingChannel = null
             if (channel == ChannelSettings.Channel.OCR) showBackgroundSetup(true)
@@ -344,6 +377,10 @@ class MainActivity : Activity() {
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent);setIntent(intent)
         if(intent.action==net.ankio.ledger.capture.CaptureHealth.REPAIR) { pendingCaptureRepair=true;resumeCaptureRepair() }
+        if(intent.action==KeepAliveController.ACTION_OPEN_KEEP_ALIVE) {
+            pendingKeepAlive=true
+            window?.decorView?.post { if(pendingKeepAlive && !isFinishing && !isDestroyed) { pendingKeepAlive=false; showKeepAliveSettings() } }
+        }
         if(intent.action==OPEN_RECORD) { pendingRecordId=intent.getLongExtra("recordId",0).takeIf { it>0 };openPendingRecord() }
         if(intent.action==OPEN_PAGE) { pendingPage=intent.getStringExtra(EXTRA_PAGE)?.takeIf { it.isNotBlank() };openPendingPage() }
     }
@@ -395,7 +432,7 @@ class MainActivity : Activity() {
         permissionSetup.saveState()?.let { outState.putString("permissionSetup",it.toString()) }
         super.onSaveInstanceState(outState)
     }
-    override fun onDestroy() { csvPreviewSheet?.dismiss();csvPreviewSheet=null;modelPage?.dismiss(false); uiScope.cancel(); webView.removeJavascriptInterface("LedgerNative"); webView.destroy(); super.onDestroy() }
+    override fun onDestroy() { keepAliveDialog?.dismiss();keepAliveDialog=null;csvPreviewSheet?.dismiss();csvPreviewSheet=null;modelPage?.dismiss(false); uiScope.cancel(); webView.removeJavascriptInterface("LedgerNative"); webView.destroy(); super.onDestroy() }
 
     fun importImage() {
         if (ledger.importer.state.value == ImageImportState.Working) { message("正在识别，请稍候"); return }
@@ -677,7 +714,7 @@ class MainActivity : Activity() {
         if(modelPage!=null)return
         val sheet=MintDialog(this,"隐私与许可","数据仅存本机 · 不联网 · 免责声明")
         sheet.content.addView(sheet.text("柒账不联网、不注册账号、不含任何统计与埋点。\n\n全部账目、账户、分类、截图与设置只保存在这台设备；卸载或清除应用数据即删除，请主动导出备份。\n\n识别在本机完成，截图不上传；只检查你主动开启并选择的应用的支付成功页，不读取短信或其他应用通知，不代你操作付款。",14,MintDialog.INK).apply { setPadding(0,0,0,sheet.dp(14)) })
-        val privacyDetails=sheet.text("数据存放\n本应用不申请网络权限、不联网、不注册账号、不含任何统计与埋点。全部账目、账户、分类、截图与设置都保存在当前设备本地，只存在于这台设备。卸载应用或清除应用数据即删除全部数据，我们没有任何副本，也无法帮你找回。换机不会自动同步，请先导出备份。\n\n权限说明\n只使用本地能力：本机账本存储；相册或文件选择仅在你主动导入账单截图、导入账单或导出备份时使用；无障碍（页面识别）仅用于你主动开启的支付成功页自动识别与摇一摇截图。自动识别只检查你选择的应用中的前台付款成功页，先确认成功状态与唯一金额并核对当前页面后再截图，识别在本机完成，截图和账本不上传。出现密码、验证、输入框或无法确认的页面会直接跳过，不通过截图猜测结果。不申请悬浮窗权限，不读取短信或其他应用通知，不代你点击、收款或支付。可随时暂停识别、移除所选应用或撤销系统授权。\n\n免责声明\n本应用为个人开发并免费提供，按「现状」提供，不对记账结果的准确性、完整性作出担保。因误操作、设备丢失、卸载重装或存储被清理导致的数据丢失，开发者不承担责任。\n\n应用中的分类、图标与配色为原创绘制；涉及的银行与支付品牌标识仅用于账户识别，权利归各自所有者。若你自行导入图片，请确保拥有相应使用权。\n\n本应用不构成任何财务、税务或投资建议。\n\n许可\n项目代码基于 GPL-3.0-only 开源，允许使用、研究、修改与再分发；分发衍生程序时，须遵守 GPL 的对应源码与许可要求。第三方组件许可见「关于 → 许可与第三方声明」。",14,MintDialog.MUTED).apply { visibility=View.GONE }
+        val privacyDetails=sheet.text("数据存放\n本应用不申请网络权限、不联网、不注册账号、不含任何统计与埋点。全部账目、账户、分类、截图与设置都保存在当前设备本地，只存在于这台设备。卸载应用或清除应用数据即删除全部数据，我们没有任何副本，也无法帮你找回。换机不会自动同步，请先导出备份。\n\n权限说明\n只使用本地能力：本机账本存储；相册或文件选择仅在你主动导入账单截图、导入账单或导出备份时使用；无障碍（页面识别）仅用于你主动开启的支付成功页自动识别与摇一摇截图。自动识别只检查你选择的应用中的前台付款成功页，先确认成功状态与唯一金额并核对当前页面后再截图，识别在本机完成，截图和账本不上传。出现密码、验证、输入框或无法确认的页面会直接跳过，不通过截图猜测结果。开启「后台保活」时，应用会使用常驻通知和页面识别无障碍服务的透明悬浮层来降低被系统清理的概率；不申请系统悬浮窗权限，不读取短信或其他应用通知，不代你点击、收款或支付。可随时暂停识别、移除所选应用或撤销系统授权。\n\n免责声明\n本应用为个人开发并免费提供，按「现状」提供，不对记账结果的准确性、完整性作出担保。因误操作、设备丢失、卸载重装或存储被清理导致的数据丢失，开发者不承担责任。\n\n应用中的分类、图标与配色为原创绘制；涉及的银行与支付品牌标识仅用于账户识别，权利归各自所有者。若你自行导入图片，请确保拥有相应使用权。\n\n本应用不构成任何财务、税务或投资建议。\n\n许可\n项目代码基于 GPL-3.0-only 开源，允许使用、研究、修改与再分发；分发衍生程序时，须遵守 GPL 的对应源码与许可要求。第三方组件许可见「关于 → 许可与第三方声明」。",14,MintDialog.MUTED).apply { visibility=View.GONE }
         sheet.content.addView(sheet.button("查看完整说明").apply {
             setOnClickListener {
                 val expanded=privacyDetails.visibility!=View.VISIBLE
@@ -775,6 +812,9 @@ class MainActivity : Activity() {
     override fun onRequestPermissionsResult(requestCode:Int,permissions:Array<out String>,grantResults:IntArray) {
         super.onRequestPermissionsResult(requestCode,permissions,grantResults); refresh()
         if(permissionSetup.active)permissionSetup.resume()
+        if(requestCode==REQUEST_KEEP_ALIVE_NOTIFICATION || permissions.contains(android.Manifest.permission.POST_NOTIFICATIONS)) {
+            KeepAliveController.refresh(this);keepAliveDialog?.refresh()
+        }
     }
-    companion object { const val OPEN_RECORD="net.ankio.ledger.OPEN_RECORD";const val OPEN_PAGE="net.ankio.ledger.OPEN_PAGE";const val EXTRA_PAGE="page";const val IMAGE_REQUEST=10; const val EXPORT_REQUEST=11; const val RESTORE_REQUEST=12; const val DIAGNOSTICS_REQUEST=13;const val CSV_GENERAL_REQUEST=14;const val CSV_QIANJI_REQUEST=15;const val CSV_IMPORT_REQUEST=16;const val CSV_ALIPAY_REQUEST=17;const val CSV_WECHAT_REQUEST=18;const val FILE_CHOOSER_REQUEST=20 }
+    companion object { const val OPEN_RECORD="net.ankio.ledger.OPEN_RECORD";const val OPEN_PAGE="net.ankio.ledger.OPEN_PAGE";const val EXTRA_PAGE="page";const val IMAGE_REQUEST=10; const val EXPORT_REQUEST=11; const val RESTORE_REQUEST=12; const val DIAGNOSTICS_REQUEST=13;const val CSV_GENERAL_REQUEST=14;const val CSV_QIANJI_REQUEST=15;const val CSV_IMPORT_REQUEST=16;const val CSV_ALIPAY_REQUEST=17;const val CSV_WECHAT_REQUEST=18;const val REQUEST_KEEP_ALIVE_NOTIFICATION=19;const val FILE_CHOOSER_REQUEST=20 }
 }

@@ -32,6 +32,7 @@ object RecognitionDiagnostics {
             .put("screenshotStorage",app.screenshots.stats())
             .put("wechatPaymentMonitor",net.ankio.ledger.capture.ScreenCaptureService.current?.paymentDiagnostics()?:JSONObject().put("enabled",app.channels.wechatAutoEnabled()).put("connected",false))
             .put("requestedPermissions",requested).put("targetSdk",app.applicationInfo.targetSdkVersion)
+            .put("keepAlive",net.ankio.ledger.keepalive.KeepAliveController.snapshot(app))
             .put("backgroundConfirmations",confirmations)
             .put("installer",installer?:JSONObject.NULL)
             .put("restrictedSettingsUserChecked",app.getSharedPreferences("permission_setup",android.content.Context.MODE_PRIVATE).getBoolean("core_checked",false))
