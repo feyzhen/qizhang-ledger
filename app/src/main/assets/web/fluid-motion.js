@@ -10,6 +10,14 @@ window.FluidMotion=(()=>{
   panel._contentAnimations?.forEach(animation=>animation.cancel());panel._contentAnimations=null;
   panel._morph=panel._fade=panel._shape=null;
   panel._surface?.remove();panel._surface=null;panel.classList.remove('fluid-active','fluid-pending');
+  // 动画期间临时关闭高开销的毛玻璃模糊，结束后恢复，保证静止时的材质感。
+  document.documentElement.classList.remove('motion-active');
+ }
+ function motionOn(){
+  document.documentElement.classList.add('motion-active');
+  // 兜底：异常中断时也要恢复模糊，避免长期停留在无模糊状态。
+  clearTimeout(window._motionFallback);
+  window._motionFallback=setTimeout(()=>document.documentElement.classList.remove('motion-active'),1200);
  }
  function run(panel,origin,reverse,done,shade){
   const interrupted=!!panel._morph,style=getComputedStyle(panel);
@@ -29,7 +37,7 @@ window.FluidMotion=(()=>{
   const sourceRadius=origin?.radius!=null?`${origin.radius}px`:radius(source);
   const beginRadius=currentRadius||(reverse?finalRadius:sourceRadius),endRadius=reverse?sourceRadius:finalRadius;
   const clip=(r,round)=>`inset(${r.top-target.top}px ${target.left+target.width-r.left-r.width}px ${target.top+target.height-r.top-r.height}px ${r.left-target.left}px round ${round})`;
-  const surface=document.createElement('div');surface.className='fluid-surface';surface.setAttribute('aria-hidden','true');panel.append(surface);panel._surface=surface;panel.classList.add('fluid-active');
+  const surface=document.createElement('div');surface.className='fluid-surface';surface.setAttribute('aria-hidden','true');panel.append(surface);panel._surface=surface;panel.classList.add('fluid-active');motionOn();
   surface.style.background=background;
   const frames=[],reveals=[],startCorners=corners(beginRadius),endCorners=corners(endRadius);
   // Forms appear after expansion, and fade before shrinking, so fields are never cut through.

@@ -1622,3 +1622,18 @@ button{-webkit-tap-highlight-color:transparent}
   background:var(--well)!important;
   box-shadow:inset 0 0 0 1px rgba(110,147,255,.28);
 }
+
+/* --------------------------------------------------------------------------
+   17. 动画期间关闭高开销模糊，保证弹窗展开/收起丝滑（静止时仍保留玻璃质感）
+   -------------------------------------------------------------------------- */
+.motion-active #sheet,
+.motion-active #wheel-sheet,
+.motion-active #record-shade.reference-record-shade{
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
+.motion-active #sheet:not(.bill-receipt-screen)::backdrop,
+.motion-active #wheel-sheet::backdrop{
+  backdrop-filter:none!important;
+  -webkit-backdrop-filter:none!important;
+}
