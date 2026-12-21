@@ -749,7 +749,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline-color:var(
 .nav-item:active{transform:scale(.92)}
 .nav-add,.round-add{transition:transform .18s cubic-bezier(.22,1,.36,1),box-shadow .18s ease}
 .nav-item:active .nav-add,.nav-item:active .round-add{transform:scale(.92)}
-.screen.mobile-active{animation:page-enter .2s cubic-bezier(.22,1,.36,1)}
+.screen.mobile-active>*:not(.bottom-nav){animation:page-enter .2s cubic-bezier(.22,1,.36,1)}
 @keyframes page-enter{from{opacity:.45}to{opacity:1}}
 button{-webkit-tap-highlight-color:transparent}
 

@@ -160,7 +160,7 @@ html,body{height:100%;overscroll-behavior:none}body.native-app{background:var(--
 .sheet-heading>button{min-width:48px;min-height:48px}
 .accounts-heading button{min-width:48px;min-height:48px}
 @media(prefers-reduced-motion:no-preference){
- .screen.mobile-active{animation:page-settle .16s ease-out}
+ .screen.mobile-active>*:not(.bottom-nav){animation:page-settle .16s ease-out}
  #account-bank-field:not([hidden]){animation:field-settle .14s ease-out both}
  #assets .account-row:active{transform:scale(.99);transition:transform .08s ease-out}
 }
