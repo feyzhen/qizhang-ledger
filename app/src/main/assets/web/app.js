@@ -72,10 +72,9 @@ function render(){
  const before=selected==='all'?(previousTotals?(previousTotals.income-previousTotals.expense):(fallbackPrevious.income-fallbackPrevious.expense)):(previousTotals?.[selected]??fallbackPrevious[selected]);
  $('home-change').textContent=before?`较上月 ${balanceValue>=before?'↑':'↓'} ${Math.abs((balanceValue-before)/Math.abs(before)*100).toFixed(0)}%`:'本月每日趋势';
  MonthlyBudget.render(total.expense,selected==='income',month);
- const search=query.toLowerCase();
  const shown=records.filter(r=>(r.state==='POSTED'||r.state==='REVIEW')&&(query||localMonth(r.occurredAt)===month)
   &&(selected==='all'||(selected==='income'?r.direction==='INCOME':r.direction!=='INCOME'))
-  &&(!query||[r.merchant,r.category,r.note,r.transactionId,sourceNames[r.source]].some(v=>String(v||'').toLowerCase().includes(search))));
+  &&(!query||FuzzyMatch.test(query,[r.merchant,r.category,r.note,r.transactionId,sourceNames[r.source]])));
  const timeline=shown.map(record=>({record,time:record.occurredAt,id:record.id})).sort((a,b)=>b.time-a.time||b.id-a.id);
  const groups=new Map();for(const item of timeline){const key=localTime(item.time).slice(0,10);if(!groups.has(key))groups.set(key,[]);groups.get(key).push(item)}
  const dailyTotals=new Map();if(!query&&ledgerView?.summary?.days)for(const row of ledgerView.summary.days){
@@ -973,7 +972,7 @@ function changeLogTime(at){
 /* 周期账单管理 */
 function recurringCycleLabel(cycle){return ({DAILY:'每天',WEEKLY:'每周',MONTHLY:'每月',YEARLY:'每年'})[cycle]||cycle}
 function recurringDirectionLabel(direction){return direction==='INCOME'?'收入':direction==='TRANSFER'?'转账':'支出'}
-function recurringIcon(direction){return direction==='INCOME'?'fa-arrow-down-left':direction==='TRANSFER'?'fa-right-left':'fa-arrow-up-right'}
+function recurringIcon(direction){return direction==='INCOME'?'fa-arrow-down':direction==='TRANSFER'?'fa-right-left':'fa-arrow-up'}
 function recurringAccountName(uid){return accounts.find(a=>a.uid===uid)?.name||'未关联账户'}
 function recurringSummary(rule){
  const amount=`¥ ${money(rule.amount)}`;

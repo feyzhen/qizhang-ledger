@@ -76,8 +76,8 @@ const AccountExperience=(()=>{
   });
   const search=$('acct-bank-search');
   if(search)search.oninput=()=>{
-   const q=search.value.trim().toLowerCase();
-   document.querySelectorAll('[data-lib-rows="bank"] .acct-inst-row').forEach(row=>{row.hidden=!!q&&!row.dataset.libLabel.toLowerCase().includes(q)});
+   const q=search.value.trim();
+   document.querySelectorAll('[data-lib-rows="bank"] .acct-inst-row').forEach(row=>{row.hidden=!!q&&!(typeof FuzzyMatch!=='undefined'?FuzzyMatch.test(q,[row.dataset.libLabel]):row.dataset.libLabel.toLowerCase().includes(q.toLowerCase()))});
   };
   document.querySelectorAll('.acct-inst-row').forEach(row=>row.onclick=()=>{
    const d=libraryDraft;libraryDraft=null;if(d)d.icon='';

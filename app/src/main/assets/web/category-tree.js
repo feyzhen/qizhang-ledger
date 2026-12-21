@@ -4,112 +4,349 @@
    数据保存在 WebView localStorage（键：qizhang.categoryTree.v2），离线可用。
    ========================================================================== */
 
+/* 模糊匹配：归一化（全角转半角、忽略大小写/空格/标点）后支持子串、按序子序列与少量错字容忍 */
+const FuzzyMatch = (() => {
+  const STRIP = /[\s\-_·・.,，。、/\\|'"“”‘’()（）[\]【】<>《》+:：;；!?！？]+/g;
+  const norm = value => String(value == null ? '' : value).normalize('NFKC').toLowerCase().replace(STRIP, '');
+  const tokens = query => String(query == null ? '' : query).normalize('NFKC').toLowerCase()
+    .split(/\s+/).map(token => token.replace(STRIP, '')).filter(Boolean);
+  // 带阈值剪枝的编辑距离（按码点比较）
+  function distance(a, b, max) {
+    const s = Array.from(a), t = Array.from(b);
+    if (Math.abs(s.length - t.length) > max) return max + 1;
+    let prev = new Array(t.length + 1);
+    for (let j = 0; j <= t.length; j++) prev[j] = j;
+    for (let i = 1; i <= s.length; i++) {
+      const cur = [i]; let best = i;
+      for (let j = 1; j <= t.length; j++) {
+        const cost = s[i - 1] === t[j - 1] ? 0 : 1;
+        const v = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + cost);
+        cur[j] = v; if (v < best) best = v;
+      }
+      if (best > max) return max + 1;
+      prev = cur;
+    }
+    return prev[t.length];
+  }
+  function subseq(q, text) {
+    let pos = -1, first = -1, last = -1;
+    for (const ch of Array.from(q)) {
+      const next = text.indexOf(ch, pos + 1);
+      if (next < 0) return 0;
+      if (first < 0) first = next;
+      last = next; pos = next;
+    }
+    return 58 + Math.round(12 * Array.from(q).length / (last - first + 1));
+  }
+  // 单个词对单个字段的匹配分：0 为不匹配
+  function scoreToken(token, rawField) {
+    const text = norm(rawField);
+    if (!token || !text) return 0;
+    if (text === token) return 100;
+    const at = text.indexOf(token);
+    if (at === 0) return 92;
+    if (at > 0) return Math.max(70, 86 - Math.min(at, 24));
+    const qLen = Array.from(token).length;
+    if (qLen >= 2 && qLen < text.length) {
+      const sub = subseq(token, text);
+      if (sub) return sub;
+    }
+    if (qLen >= 3) {
+      const max = qLen >= 6 ? 2 : 1;
+      const chars = Array.from(text);
+      for (let len = Math.max(1, qLen - max); len <= qLen + max; len++) {
+        for (let start = 0; start + len <= chars.length; start++) {
+          const d = distance(token, chars.slice(start, start + len).join(''), max);
+          if (d <= max) return 46 - d * 9;
+        }
+      }
+    }
+    return 0;
+  }
+  // 查询按空格分词，全部词都命中任一字段才算匹配；返回分数（用于排序）
+  function score(query, fields) {
+    const list = tokens(query);
+    if (!list.length) return 1;
+    const arr = Array.isArray(fields) ? fields : [fields];
+    let total = 0;
+    for (const token of list) {
+      let best = 0;
+      for (const field of arr) { const s = scoreToken(token, field); if (s > best) best = s; }
+      if (!best) return 0;
+      total += best;
+    }
+    return total;
+  }
+  const test = (query, fields) => score(query, fields) > 0;
+  return { norm, tokens, score, test };
+})();
+
 const CategoryTree = (() => {
   const KEY = 'qizhang.categoryTree.v2';
 
-  // 图标库：id 为 Font Awesome 6 Solid 图标名，kw 为中文检索词
+  // 图标库：id 为 Font Awesome 6 Solid 图标名，label 为图标下方小字，kw 为中文检索词
   const ICONS = [
-    ['utensils', '餐饮 吃饭 美食 刀叉 正餐'],
-    ['bowl-food', '面条 米饭 汤 食堂 早餐'],
-    ['burger', '汉堡 快餐 西式'],
-    ['pizza-slice', '披萨 西餐'],
-    ['apple-whole', '水果 苹果 生鲜'],
-    ['carrot', '蔬菜 买菜 生鲜'],
-    ['cake-candles', '蛋糕 甜点 生日 烘焙'],
-    ['mug-hot', '咖啡 热饮 茶 奶茶'],
-    ['mug-saucer', '咖啡 茶饮 下午茶'],
-    ['bottle-water', '水 饮料 饮用水'],
-    ['martini-glass-citrus', '酒 饮品 聚会'],
-    ['champagne-glasses', '庆祝 酒会 喜酒'],
-    ['beer', '啤酒 夜宵 酒'],
-    ['basket-shopping', '日用 超市 买菜 百货'],
-    ['cart-shopping', '购物 网购 超市'],
-    ['bag-shopping', '购物 服饰 包 网购'],
-    ['store', '商店 便利店 商户'],
-    ['shirt', '服饰 衣服 穿搭 鞋帽'],
-    ['shoe-prints', '鞋 运动鞋 步行'],
-    ['gem', '饰品 珠宝 美妆'],
-    ['ring', '戒指 首饰 结婚'],
-    ['baby', '母婴 宝宝 育儿 奶粉'],
-    ['child', '孩子 亲子 儿童'],
-    ['paw', '宠物 猫 狗'],
-    ['dog', '宠物 dog 狗'],
-    ['cat', '宠物 猫'],
-    ['bus', '公交 地铁 巴士 出行'],
-    ['taxi', '打车 出租 网约车'],
-    ['car', '汽车 加油 养车 自驾'],
-    ['motorcycle', '摩托 电动车 骑车'],
-    ['subway', '地铁 通勤'],
-    ['train', '火车 高铁 差旅'],
-    ['plane', '机票 飞机 旅行'],
-    ['ship', '轮渡 船 旅行'],
-    ['gas-pump', '加油 油费 能源'],
-    ['square-parking', '停车 泊车'],
-    ['road', '过路费 高速 路桥'],
-    ['house', '居住 房租 房贷 住房'],
-    ['building', '物业 写字楼 房贷'],
-    ['bed', '住宿 酒店 民宿 房租'],
-    ['bolt', '水电 电费 燃气 生活缴费'],
-    ['fire', '燃气 取暖 能源'],
-    ['droplet', '水费 用水 饮水'],
-    ['wifi', '宽带 网络 网费'],
-    ['sim-card', '话费 流量 通讯'],
-    ['phone', '通讯 电话 手机'],
-    ['envelope', '邮费 邮件 快递'],
-    ['book', '书籍 学习 阅读 教材'],
-    ['graduation-cap', '教育 学费 培训 考试'],
-    ['pen', '文具 学习 办公'],
-    ['palette', '美术 兴趣 爱好 画画'],
-    ['music', '音乐 演出 娱乐'],
-    ['headphones', '耳机 数码 娱乐'],
-    ['film', '电影 观影 娱乐'],
-    ['gamepad', '游戏 娱乐 手柄'],
-    ['tv', '视频 会员 影音'],
-    ['camera', '摄影 相机 数码'],
-    ['ticket', '门票 演出 电影 旅行'],
-    ['dumbbell', '运动 健身 球类'],
-    ['heart-pulse', '医疗 体检 健康'],
-    ['pills', '药品 买药 医疗'],
-    ['hospital', '医院 看病 门诊'],
-    ['tooth', '牙科 洗牙 口腔'],
-    ['glasses', '眼镜 视力 配镜'],
-    ['umbrella', '雨具 日用 保险'],
-    ['suitcase', '旅行 出差 行李'],
-    ['map-location-dot', '旅行 旅游 景点 出行'],
-    ['compass', '探索 旅行 兴趣'],
-    ['briefcase', '工资 工作 职场 收入'],
-    ['laptop', '兼职 电脑 数码 副业'],
-    ['code', '软件 订阅 数码 开发'],
-    ['chart-line', '理财 收益 基金 股票 投资'],
-    ['chart-pie', '分红 理财 统计'],
-    ['wallet', '钱包 工资 收入 零钱'],
-    ['piggy-bank', '存钱 储蓄 理财 收入'],
-    ['coins', '零钱 补贴 报销 收入'],
-    ['money-bill', '现金 收入 生活费'],
-    ['credit-card', '信用卡 还款 银行卡'],
-    ['receipt', '报销 票据 发票 收入'],
-    ['file-invoice', '报销 账单 发票'],
-    ['rotate-left', '退款 退货 返还'],
-    ['wrench', '维修 维修费 家政'],
-    ['hammer', '装修 维修 五金'],
-    ['scissors', '理发 美发 剪发'],
-    ['broom', '清洁 家政 打扫'],
-    ['spray-can', '清洁 洗护 日用'],
-    ['soap', '洗护 日用 护肤'],
-    ['gift', '礼物 人情 红包 送礼'],
-    ['hand-holding-heart', '人情 孝敬 捐赠'],
-    ['hand-holding-dollar', '红包 礼金 赡养'],
-    ['sack-dollar', '奖金 红包 收入'],
-    ['money-bill-transfer', '转账 汇款 还款'],
-    ['arrows-rotate', '订阅 续费 循环'],
-    ['leaf', '健康 绿色 园艺'],
-    ['sun', '户外 旅游 防晒'],
-    ['person-walking', '出行 步行 通勤'],
-    ['mask-face', '美妆 护肤 美容'],
-    ['hand-sparkles', '美容 美甲 护肤'],
-    ['ellipsis', '其他 更多 杂项'],
-    ['tag', '自定义 其他 标签']
-  ].map(([id, kw]) => ({ id, kw }));
+    ['utensils', '刀叉', '餐饮 吃饭 美食 刀叉 正餐'],
+    ['bowl-food', '面食', '面条 米饭 汤 食堂 早餐 饭'],
+    ['burger', '汉堡', '汉堡 快餐 西式'],
+    ['pizza-slice', '披萨', '披萨 西餐'],
+    ['apple-whole', '苹果', '水果 苹果 生鲜'],
+    ['carrot', '蔬菜', '蔬菜 买菜 生鲜'],
+    ['cake-candles', '蛋糕', '蛋糕 甜点 生日 烘焙'],
+    ['mug-hot', '热饮', '咖啡 热饮 茶 奶茶'],
+    ['mug-saucer', '咖啡', '咖啡 茶饮 下午茶 奶茶'],
+    ['bottle-water', '瓶装水', '水 饮料 饮用水 矿泉水'],
+    ['martini-glass-citrus', '鸡尾酒', '鸡尾酒 酒 饮品 聚会'],
+    ['champagne-glasses', '香槟', '庆祝 酒会 喜酒 香槟'],
+    ['beer', '啤酒', '啤酒 夜宵 酒'],
+    ['basket-shopping', '菜篮', '日用 超市 买菜 百货 生鲜'],
+    ['cart-shopping', '购物车', '购物 网购 超市'],
+    ['bag-shopping', '购物袋', '购物 服饰 包 网购'],
+    ['store', '商店', '商店 便利店 商户 门店'],
+    ['shirt', 'T恤', '服饰 衣服 穿搭 鞋帽'],
+    ['shoe-prints', '鞋印', '鞋 运动鞋 步行 球鞋'],
+    ['gem', '宝石', '饰品 珠宝 美妆 钻石'],
+    ['ring', '戒指', '戒指 首饰 结婚 婚戒'],
+    ['baby', '婴儿', '母婴 宝宝 育儿 奶粉'],
+    ['child', '儿童', '孩子 亲子 儿童'],
+    ['paw', '爪印', '宠物 猫 狗 动物'],
+    ['dog', '小狗', '宠物 狗 狗狗'],
+    ['cat', '小猫', '宠物 猫 猫咪'],
+    ['bus', '公交', '公交 地铁 巴士 出行'],
+    ['taxi', '出租车', '打车 出租 网约车'],
+    ['car', '汽车', '汽车 打车 养车 自驾'],
+    ['motorcycle', '摩托', '摩托 电动车 骑车'],
+    ['subway', '地铁', '地铁 通勤 轨交'],
+    ['train', '火车', '火车 高铁 动车 差旅'],
+    ['plane', '飞机', '机票 飞机 旅行 航班'],
+    ['ship', '轮船', '轮渡 船 邮轮 旅行'],
+    ['gas-pump', '加油', '加油 油费 能源 油站'],
+    ['square-parking', '停车', '停车 泊车 车位'],
+    ['road', '公路', '过路费 高速 路桥 公路'],
+    ['house', '住房', '居住 房租 房贷 住房 住宅'],
+    ['building', '楼宇', '物业 写字楼 房贷 大厦'],
+    ['bed', '住宿', '住宿 酒店 民宿 房租'],
+    ['bolt', '电费', '水电 电费 燃气 生活缴费'],
+    ['fire', '燃气', '燃气 取暖 能源 火焰'],
+    ['droplet', '水费', '水费 用水 饮水'],
+    ['wifi', '宽带', '宽带 网络 网费 无线'],
+    ['sim-card', '流量卡', '话费 流量 通讯 电话卡'],
+    ['phone', '电话', '通讯 电话 手机'],
+    ['envelope', '信件', '邮费 邮件 快递 信封'],
+    ['book', '书本', '书籍 学习 阅读 教材'],
+    ['graduation-cap', '教育', '教育 学费 培训 考试 学位'],
+    ['pen', '文具', '文具 学习 办公 钢笔'],
+    ['palette', '美术', '美术 兴趣 爱好 画画'],
+    ['music', '音乐', '音乐 演出 娱乐 音符'],
+    ['headphones', '耳机', '耳机 数码 娱乐 音乐'],
+    ['film', '电影', '电影 观影 娱乐 影片'],
+    ['gamepad', '游戏', '游戏 娱乐 手柄'],
+    ['tv', '电视', '视频 会员 影音 电视'],
+    ['camera', '相机', '摄影 相机 数码 拍照'],
+    ['ticket', '门票', '门票 演出 电影 旅行'],
+    ['dumbbell', '健身', '运动 健身 球类 哑铃'],
+    ['heart-pulse', '体检', '医疗 体检 健康 心率'],
+    ['pills', '药丸', '药品 买药 医疗 药丸'],
+    ['hospital', '医院', '医院 看病 门诊'],
+    ['tooth', '牙科', '牙科 洗牙 口腔 牙齿'],
+    ['glasses', '眼镜', '眼镜 视力 配镜'],
+    ['umbrella', '雨伞', '雨具 日用 保险 雨伞'],
+    ['suitcase', '行李箱', '旅行 出差 行李 行李箱'],
+    ['map-location-dot', '地图', '旅行 旅游 景点 出行 位置'],
+    ['compass', '指南针', '探索 旅行 兴趣 指南针'],
+    ['briefcase', '公文包', '工资 工作 职场 收入 上班'],
+    ['laptop', '电脑', '兼职 电脑 数码 副业 笔记本'],
+    ['code', '软件', '软件 订阅 数码 开发 编程'],
+    ['chart-line', '理财', '理财 收益 基金 股票 投资'],
+    ['chart-pie', '统计', '分红 理财 统计 饼图'],
+    ['wallet', '钱包', '钱包 工资 收入 零钱'],
+    ['piggy-bank', '存钱罐', '存钱 储蓄 理财 收入'],
+    ['coins', '硬币', '零钱 补贴 报销 收入'],
+    ['money-bill', '现金', '现金 收入 生活费 钞票'],
+    ['credit-card', '银行卡', '信用卡 还款 银行卡'],
+    ['receipt', '收据', '报销 票据 发票 收入 小票'],
+    ['file-invoice', '发票', '报销 账单 发票'],
+    ['rotate-left', '退款', '退款 退货 返还 退回'],
+    ['wrench', '维修', '维修 维修费 家政 扳手'],
+    ['hammer', '锤子', '装修 维修 五金 锤子'],
+    ['scissors', '理发', '理发 美发 剪发 剪刀'],
+    ['broom', '清洁', '清洁 家政 打扫 扫帚'],
+    ['spray-can', '喷雾', '清洁 洗护 日用 喷雾'],
+    ['soap', '洗护', '洗护 日用 护肤 肥皂'],
+    ['gift', '礼物', '礼物 人情 红包 送礼'],
+    ['hand-holding-heart', '关爱', '人情 孝敬 捐赠 关爱'],
+    ['hand-holding-dollar', '礼金', '红包 礼金 赡养 份子钱'],
+    ['sack-dollar', '奖金', '奖金 红包 收入 钱袋'],
+    ['money-bill-transfer', '转账', '转账 汇款 还款'],
+    ['arrows-rotate', '订阅', '订阅 续费 循环 周期'],
+    ['leaf', '绿植', '健康 绿色 园艺 叶子'],
+    ['sun', '户外', '户外 旅游 防晒 太阳'],
+    ['person-walking', '步行', '出行 步行 通勤 散步'],
+    ['mask-face', '面膜', '美妆 护肤 美容 面膜'],
+    ['hand-sparkles', '美甲', '美容 美甲 护肤 美手'],
+    ['ellipsis', '其他', '其他 更多 杂项 省略'],
+    ['tag', '标签', '自定义 其他 标签'],
+    ['drumstick-bite', '鸡腿', '炸鸡 快餐 夜宵 肉类 鸡翅 烤肉'],
+    ['fish', '鲜鱼', '海鲜 水产 鱼 烤鱼'],
+    ['shrimp', '虾', '海鲜 水产 小龙虾 虾仁'],
+    ['ice-cream', '冰淇淋', '甜品 冷饮 雪糕 冰激凌 零食'],
+    ['candy-cane', '糖果', '零食 甜食 棒棒糖 糖果'],
+    ['cookie', '饼干', '曲奇 零食 甜点 糕点'],
+    ['wheat-awn', '麦穗', '面包 主食 粮食 烘焙 面粉'],
+    ['cheese', '芝士', '奶酪 西餐 烘焙 披萨'],
+    ['hotdog', '热狗', '快餐 小吃 夜宵 烤肠'],
+    ['egg', '鸡蛋', '早餐 生鲜 食材 蛋'],
+    ['bacon', '培根', '早餐 生鲜 肉类 烤肉'],
+    ['glass-water', '水杯', '喝水 饮料 白水 水'],
+    ['wine-glass', '红酒', '葡萄酒 酒 聚会 微醺'],
+    ['whiskey-glass', '洋酒', '威士忌 酒吧 酒 夜生活'],
+    ['jar', '罐子', '罐头 果酱 调料 酱'],
+    ['bottle-droplet', '食用油', '调料 油 酱料 粮油'],
+    ['boxes-stacked', '囤货', '箱子 搬家 快递 包裹 货物'],
+    ['box', '快递盒', '包裹 收纳 盒子 快递'],
+    ['gifts', '多礼', '礼物 送礼 人情 礼品'],
+    ['crown', '皇冠', '会员 尊享 荣誉 贵宾'],
+    ['socks', '袜子', '衣物 服饰 内衣 袜子'],
+    ['mitten', '手套', '保暖 秋冬 衣物 手套'],
+    ['user-tie', '领带', '正装 商务 职场 西装'],
+    ['spray-can-sparkles', '香氛', '香水 清新 家居 香薰'],
+    ['toilet-paper', '纸巾', '纸品 日用 囤货 卫生纸'],
+    ['shop', '门店', '店铺 商户 购物 小店'],
+    ['barcode', '条码', '扫码 收银 商品 超市'],
+    ['cart-plus', '加购', '超市 囤货 购物 补货'],
+    ['bicycle', '单车', '骑行 共享单车 运动 自行车'],
+    ['truck', '货车', '物流 搬家 货运 卡车'],
+    ['truck-fast', '快递', '物流 配送 货运 闪送'],
+    ['van-shuttle', '包车', '接送 面包车 出行 拼车'],
+    ['car-side', '轿车', '租车 汽车 出行 打车'],
+    ['traffic-light', '红绿灯', '违章 罚款 交通 扣分'],
+    ['bridge', '大桥', '过路费 高速 路桥 桥'],
+    ['anchor', '船锚', '码头 轮渡 港口 邮轮'],
+    ['rocket', '火箭', '航天 科技 发射 极速'],
+    ['helicopter', '直升机', '观光 飞行 出行 航拍'],
+    ['couch', '沙发', '家具 客厅 家居 软装'],
+    ['chair', '椅子', '家具 办公 家居 座椅'],
+    ['shower', '淋浴', '浴室 洗澡 卫浴 热水器'],
+    ['bath', '浴缸', '泡澡 洗浴 卫浴 澡堂'],
+    ['faucet', '水龙头', '卫浴 水费 维修 五金'],
+    ['faucet-drip', '漏水', '水费 维修 水电 滴漏'],
+    ['lightbulb', '灯泡', '照明 灯具 电费 灵感'],
+    ['fan', '风扇', '家电 空调 降温 电扇'],
+    ['plug', '插座', '电器 插头 电费 排插'],
+    ['key', '钥匙', '门锁 开锁 配钥匙 租房'],
+    ['door-open', '门', '门窗 装修 家居 入户'],
+    ['paint-roller', '滚筒刷', '装修 粉刷 家装 墙漆'],
+    ['paintbrush', '刷子', '装修 粉刷 手工 油漆'],
+    ['house-chimney', '住宅', '房贷 居住 独栋 住房'],
+    ['warehouse', '仓库', '仓储 物流 囤货 库房'],
+    ['house-medical', '诊所', '医院 医疗 看病 社区'],
+    ['tower-broadcast', '信号塔', '话费 通讯 流量 基站'],
+    ['satellite-dish', '卫星锅', '宽带 电视 信号 天线'],
+    ['mobile-screen-button', '手机', '数码 通讯 换机 智能机'],
+    ['mobile-screen', '智能手机', '数码 通讯 手机 平板'],
+    ['book-open', '翻书', '学习 阅读 教材 读书 书籍'],
+    ['book-open-reader', '阅读', '读书 学习 教育 看书'],
+    ['bookmark', '书签', '收藏 阅读 标记 书签'],
+    ['pencil', '铅笔', '文具 学习 书写 考试'],
+    ['computer', '台式机', '电脑 数码 办公 主机'],
+    ['keyboard', '键盘', '外设 数码 办公 键帽'],
+    ['computer-mouse', '鼠标', '外设 数码 办公 鼠标'],
+    ['microphone', '麦克风', '唱歌 录音 直播 话筒'],
+    ['guitar', '吉他', '乐器 音乐 兴趣 弹唱'],
+    ['drum', '架子鼓', '乐器 音乐 兴趣 鼓'],
+    ['ticket-simple', '票券', '门票 电影 演出 车票'],
+    ['masks-theater', '话剧', '戏剧 演出 娱乐 舞台'],
+    ['clapperboard', '场记板', '拍摄 视频 电影 片场'],
+    ['camera-retro', '胶片机', '摄影 相机 拍照 复古'],
+    ['video', '摄像机', '视频 拍摄 记录 录像'],
+    ['baseball', '棒球', '运动 球类 健身 棒球'],
+    ['basketball', '篮球', '运动 球类 健身 篮球'],
+    ['football', '橄榄球', '运动 球类 健身 橄榄球'],
+    ['futbol', '足球', '运动 球类 健身 足球'],
+    ['volleyball', '排球', '运动 球类 健身 排球'],
+    ['table-tennis-paddle-ball', '乒乓球', '运动 球类 乒乓'],
+    ['person-swimming', '游泳', '运动 健身 水上 泳池'],
+    ['hot-tub-person', '温泉', '泡汤 休闲 度假 汗蒸'],
+    ['spa', '水疗', '按摩 美容 养生 足疗'],
+    ['mountain-sun', '登山', '户外 露营 旅行 爬山 徒步'],
+    ['tent', '帐篷', '露营 户外 旅行 野营'],
+    ['binoculars', '望远镜', '观景 演出 户外 演唱会'],
+    ['heart', '爱心', '健康 喜欢 情感 心动'],
+    ['syringe', '针筒', '打针 疫苗 医疗 注射'],
+    ['tablets', '药片', '药品 医疗 处方 吃药'],
+    ['capsules', '胶囊', '药品 保健 医疗 保健品'],
+    ['bandage', '创可贴', '外伤 急救 医疗 包扎'],
+    ['kit-medical', '急救箱', '急救 医疗 药品 应急'],
+    ['briefcase-medical', '医疗箱', '急救 体检 医疗 出诊'],
+    ['user-doctor', '医生', '看病 门诊 医疗 问诊'],
+    ['wheelchair', '轮椅', '康复 医疗 辅助 无障碍'],
+    ['bone', '骨头', '骨科 宠物 医疗 骨'],
+    ['brain', '大脑', '神经 心理 健康 咨询'],
+    ['baby-carriage', '婴儿车', '母婴 宝宝 出行 童车'],
+    ['children', '亲子', '儿童 孩子 家庭 遛娃'],
+    ['person-dress', '女性', '服饰 家庭 成人 裙子'],
+    ['user-group', '群组', '家庭 朋友 社交 聚会'],
+    ['people-roof', '一家人', '家庭 亲子 居家 全家'],
+    ['handshake', '握手', '合作 商务 人情 协议'],
+    ['file-contract', '合同', '签约 保险 协议 租赁'],
+    ['file-signature', '签署', '合同 签约 协议 签字'],
+    ['stamp', '印章', '公证 合同 政务 盖章'],
+    ['scale-balanced', '天平', '法律 律师 维权 诉讼'],
+    ['calculator', '计算器', '财务 算账 办公 税务'],
+    ['chart-column', '柱状图', '统计 报表 理财 数据'],
+    ['chart-area', '面积图', '收益 基金 理财 趋势'],
+    ['chart-simple', '图表', '统计 报表 理财 数据'],
+    ['arrow-trend-up', '上涨', '收益 基金 股票 涨'],
+    ['arrow-trend-down', '下跌', '亏损 基金 股票 跌'],
+    ['hand-holding', '补贴', '报销 领取 托手 发放'],
+    ['hand-holding-medical', '医保', '报销 医疗 托手 商保'],
+    ['money-bill-wave', '钞票', '现金 工资 收入 纸币'],
+    ['money-bill-1', '纸币', '现金 收入 零钱 纸币'],
+    ['money-bill-trend-up', '涨薪', '收益 理财 收入 加薪'],
+    ['money-check', '支票', '工资 报销 收入 支票'],
+    ['money-check-dollar', '现金支票', '工资 报销 收入 支票'],
+    ['comments-dollar', '咨询费', '兼职 付费 收入 服务费'],
+    ['id-card', '证件', '身份证 工本费 政务 证件照'],
+    ['shield-halved', '保障', '保险 防护 安全 重疾'],
+    ['vault', '保险柜', '存款 储蓄 理财 保管'],
+    ['file-invoice-dollar', '账单', '发票 报销 水电 缴费单'],
+    ['clipboard-list', '清单', '待办 计划 学习 备忘'],
+    ['list-check', '打卡', '清单 习惯 学习 自律'],
+    ['bullseye', '靶心', '目标 计划 兴趣 射箭'],
+    ['user-graduate', '毕业', '教育 学费 考证 学位服'],
+    ['school', '学校', '教育 学费 培训 校园'],
+    ['chalkboard-user', '讲堂', '培训 课程 教育 讲座'],
+    ['thumbs-up', '点赞', '感谢 社交 娱乐 好评'],
+    ['star', '星星', '收藏 会员 兴趣 评分'],
+    ['fire-flame-curved', '火苗', '燃气 取暖 能源 火焰'],
+    ['dice', '骰子', '桌游 聚会 娱乐 剧本杀'],
+    ['ghost', '幽灵', '游戏 万圣 娱乐 密室'],
+    ['beer-mug-empty', '啤酒杯', '啤酒 夜宵 聚会 扎啤'],
+    ['martini-glass', '马天尼', '鸡尾酒 酒吧 聚会 调酒'],
+    ['cubes-stacked', '积木', '玩具 母婴 儿童 益智'],
+    ['moon', '月亮', '夜间 熬夜 休息 夜宵'],
+    ['cloud-sun', '多云', '天气 户外 出行 晴朗'],
+    ['location-dot', '定位', '地点 出行 旅行 打卡'],
+    ['paper-plane', '纸飞机', '出行 旅行 发送 出国'],
+    ['earth-asia', '亚洲', '出国 环球 旅行 世界'],
+    ['passport', '护照', '签证 出国 旅行 证件'],
+    ['suitcase-rolling', '拉杆箱', '出差 旅行 行李箱 登机'],
+    ['route', '路线', '通勤 自驾 出行 行程'],
+    ['signs-post', '路牌', '导航 出行 旅行 指示'],
+    ['charging-station', '充电桩', '电动车 充电 电费 新能源'],
+    ['oil-can', '机油', '保养 养车 汽车 润滑油'],
+    ['car-battery', '电瓶', '汽车 维修 配件 蓄电池'],
+    ['shield', '盾牌', '保险 安全 防盗 防护'],
+    ['lock', '锁', '门锁 安全 防盗 换锁'],
+    ['bell', '铃铛', '提醒 通知 服务 闹钟'],
+    ['calendar-days', '日历', '日程 会员 订阅 日期'],
+    ['clock', '时钟', '计时 服务 钟点工 时间'],
+    ['flag', '旗帜', '目标 旅行 标记 打卡'],
+    ['map', '地图', '导航 旅行 出行 路线图'],
+    ['hourglass-half', '沙漏', '等待 计时 时间 效率'],
+    ['snowflake', '雪花', '冬季 降温 取暖 冰雪'],
+    ['bug', '虫子', '除虫 家庭 维修 害虫'],
+  ].map(([id, label, kw]) => ({ id, label, kw }));
 
   const ICON_IDS = new Set(ICONS.map(i => i.id));
 
@@ -459,23 +696,47 @@ const CategoryUI = (() => {
   }
 
   // 图标渲染
+  function iconFields(icon) {
+    const words = String(icon.kw || '').split(/\s+/).filter(Boolean);
+    return [icon.label, icon.id].concat(words);
+  }
+
   function renderIcons(query) {
     const box = $('ce-icon-grid');
     if (!box || !editor) return;
-    const q = String(query || '').trim().toLowerCase();
-    const items = CategoryTree.ICONS.filter(icon => !q || icon.id.includes(q) || icon.kw.toLowerCase().includes(q));
+    const q = String(query || '').trim();
+    const terms = FuzzyMatch.tokens(q);
+    let items = CategoryTree.ICONS;
+    if (terms.length) {
+      items = items.map((icon, index) => {
+        const s = FuzzyMatch.score(q, iconFields(icon));
+        if (!s) return null;
+        // 标签命中优先于仅关键词命中，避免同类图标排在前面
+        const labelHit = terms.every(token => FuzzyMatch.test(token, [icon.label])) ? 1 : 0;
+        return { icon, s, labelHit, index };
+      }).filter(Boolean).sort((a, b) => b.s - a.s || b.labelHit - a.labelHit || a.index - b.index).map(item => item.icon);
+    }
     const hint = $('ce-icon-hint');
-    if (hint) hint.textContent = q ? `找到 ${items.length} 个图标` : `从图标库选择 · 共 ${items.length} 个图标`;
+    if (hint) {
+      if (!q) hint.textContent = `从图标库选择 · 共 ${items.length} 个图标`;
+      else if (!items.length) hint.textContent = '支持子串、简写与少量错字';
+      else hint.textContent = `找到 ${items.length} 个图标${items.length < CategoryTree.ICONS.length ? ' · 模糊匹配' : ''}`;
+    }
     if (!items.length) {
-      box.innerHTML = '<div class="cm-icon-empty">没有匹配的图标</div>';
+      box.innerHTML = '<div class="cm-icon-empty">没有匹配的图标，换个关键词或缩短输入试试</div>';
       return;
     }
-    box.innerHTML = items.map(icon => `<button aria-label="${esc(icon.kw)}" class="cm-icon-opt${icon.id === editor.icon ? ' on' : ''}" data-cm-icon="${icon.id}" title="${esc(icon.kw)}" type="button"><i aria-hidden="true" class="fa-solid fa-${icon.id}"></i></button>`).join('');
+    box.innerHTML = items.map(icon => `<button aria-label="${esc(icon.label)}，${esc(icon.kw)}" aria-pressed="${icon.id === editor.icon}" class="cm-icon-opt${icon.id === editor.icon ? ' on' : ''}" data-cm-icon="${icon.id}" title="${esc(icon.label)} · ${esc(icon.kw)}" type="button"><i aria-hidden="true" class="fa-solid fa-${icon.id}"></i><span>${esc(icon.label)}</span></button>`).join('');
     box.querySelectorAll('[data-cm-icon]').forEach(button => {
       button.onclick = () => {
         editor.icon = button.dataset.cmIcon;
-        const input = $('ce-icon-search');
-        renderIcons(input ? input.value : '');
+        // 只切换选中态，不重绘整个网格，保留滚动位置
+        box.querySelectorAll('.cm-icon-opt.on').forEach(el => {
+          el.classList.remove('on');
+          el.setAttribute('aria-pressed', 'false');
+        });
+        button.classList.add('on');
+        button.setAttribute('aria-pressed', 'true');
       };
     });
   }
@@ -502,7 +763,7 @@ const CategoryUI = (() => {
         </label>
         <div class="cm-icon-head"><span>选择图标</span><small>${type === 'income' ? '收入分类' : '支出分类'}</small></div>
         <label class="cm-search" for="ce-icon-search"><i aria-hidden="true" class="fa-solid fa-magnifying-glass"></i>
-          <input autocomplete="off" id="ce-icon-search" maxlength="20" placeholder="搜索图标，如「咖啡」" type="search"/>
+          <input autocomplete="off" id="ce-icon-search" maxlength="20" placeholder="搜索图标，如「咖啡」「mug」" type="search"/>
         </label>
         <div class="cm-icon-grid" id="ce-icon-grid"></div>
         <div class="cm-editor-hint" id="ce-icon-hint"></div>
@@ -514,6 +775,11 @@ const CategoryUI = (() => {
     $('ce-save').onclick = saveEditor;
     $('ce-name').addEventListener('keydown', event => { if (event.key === 'Enter') { event.preventDefault(); saveEditor(); } });
     renderIcons('');
+    // 编辑已有分类时把当前图标滚到可视区域，避免 260 个图标里找不到已选项
+    if (cat) {
+      const current = wrap.querySelector('.cm-icon-opt.on');
+      if (current && current.scrollIntoView) requestAnimationFrame(() => current.scrollIntoView({ block: 'center' }));
+    }
   }
 
   function saveEditor() {
