@@ -974,6 +974,33 @@ class LedgerWebBridge(private val activity: MainActivity) {
         if (!valid) throw InvalidInput(message)
     }
 
+    /** Save the bundled appreciation QR image into Pictures/柒账 through MediaStore (no storage permission needed on API 30+). */
+    @JavascriptInterface
+    fun saveRewardQr(): String = try {
+        val bytes = activity.assets.open("web/reward/reward-qr.png").use { it.readBytes() }
+        val resolver = activity.contentResolver
+        val collection = android.provider.MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Images.Media.DISPLAY_NAME, "柒账-赞赏码.png")
+            put(android.provider.MediaStore.Images.Media.MIME_TYPE, "image/png")
+            put(android.provider.MediaStore.Images.Media.RELATIVE_PATH, android.os.Environment.DIRECTORY_PICTURES + "/柒账")
+            put(android.provider.MediaStore.Images.Media.IS_PENDING, 1)
+        }
+        val uri = resolver.insert(collection, values) ?: throw IllegalStateException("无法在相册创建文件")
+        try {
+            resolver.openOutputStream(uri)?.use { it.write(bytes) } ?: throw IllegalStateException("无法写入相册文件")
+            values.clear()
+            values.put(android.provider.MediaStore.Images.Media.IS_PENDING, 0)
+            resolver.update(uri, values, null, null)
+        } catch (error: Exception) {
+            runCatching { resolver.delete(uri, null, null) }
+            throw error
+        }
+        JSONObject().put("ok", true).put("message", "赞赏码已保存到相册 Pictures/柒账").toString()
+    } catch (error: Exception) {
+        failure(error.message ?: "保存赞赏码失败，请重试").toString()
+    }
+
     private fun failure(message: String) = JSONObject().put("ok", false).put("error", message)
     private class InvalidInput(message: String) : IllegalArgumentException(message)
 

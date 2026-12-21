@@ -1,0 +1,155 @@
+/* ==========================================================================
+   reward.css — 「我的 → 赞赏与名单」页面
+   赞赏码卡片、保存按钮、说明与公开赞赏名单；支持深浅色与窄屏。
+   依赖 theme-klein.css 的令牌（--accent / --surface / --ink / --muted 等）。
+   ========================================================================== */
+
+.reward-page{
+  position:fixed; inset:0; z-index:60;
+  display:flex; flex-direction:column;
+  background:linear-gradient(160deg,#f8faff 0%,#f2f5fb 55%,#edf1f8 100%);
+  color:var(--ink);
+}
+.reward-page[hidden]{display:none!important}
+.reward-page:not([hidden]){animation:rewardPageIn .18s ease-out}
+@keyframes rewardPageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
+
+.reward-header{
+  flex:none; width:100%; max-width:560px; margin:0 auto;
+  display:flex; align-items:center; justify-content:space-between;
+  height:56px; padding:4px 12px 0;
+}
+.reward-back{
+  width:44px; height:44px; min-width:44px; padding:0; display:flex; align-items:center; justify-content:center;
+  border:0; border-radius:22px; background:transparent; color:var(--ink); font-size:18px; box-shadow:none;
+}
+.reward-back:active{background:rgba(0,47,167,.07)}
+.reward-header b{font-size:16px; font-weight:650; letter-spacing:.01em}
+.reward-header-space{width:44px; height:44px; flex:none}
+
+.reward-scroll{
+  flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch;
+  width:100%; max-width:560px; margin:0 auto;
+  padding:8px 16px 40px; scrollbar-width:none;
+}
+.reward-scroll::-webkit-scrollbar{display:none}
+
+/* 赞赏码卡片 */
+.reward-card{
+  background:var(--surface); border:1px solid var(--line); border-radius:24px;
+  padding:18px 16px 16px; text-align:center;
+  box-shadow:0 12px 32px rgba(21,42,96,.08);
+}
+.reward-badge{
+  display:inline-flex; align-items:center; gap:6px; padding:5px 12px;
+  border-radius:999px; background:var(--accent-soft); color:var(--accent);
+  font-size:12px; font-weight:600; letter-spacing:.02em;
+}
+.reward-badge i{font-size:11px}
+.reward-qr{
+  display:block; width:min(72vw,280px); max-width:100%; height:auto; aspect-ratio:1/1;
+  margin:12px auto 8px; border-radius:20px; background:#fff;
+  box-shadow:0 6px 22px rgba(16,35,78,.10);
+}
+.reward-owner{margin:0 0 5px; font-size:11.5px; line-height:1.5; color:var(--muted); letter-spacing:.02em}
+.reward-slogan{
+  margin:0 0 14px; font-size:13.5px; line-height:1.7; color:var(--ink);
+  font-weight:600; letter-spacing:.01em; text-wrap:balance;
+}
+.reward-save{
+  display:inline-flex; align-items:center; justify-content:center; gap:7px;
+  min-height:44px; padding:0 20px; border-radius:999px;
+  border:1px solid rgba(0,47,167,.16); background:#fff; color:var(--accent);
+  font-size:13.5px; font-weight:600; box-shadow:none;
+}
+.reward-save i{font-size:12.5px}
+.reward-save:active{background:var(--accent-soft)}
+.reward-save:disabled{opacity:.55}
+
+.reward-note{
+  margin:14px 0 0; padding:13px 15px; border-radius:16px;
+  background:rgba(255,255,255,.66); border:1px solid var(--line);
+  font-size:12.5px; line-height:1.75; color:var(--muted);
+}
+
+/* 赞赏名单 */
+.reward-supporters{margin-top:22px}
+.reward-supporters-head{
+  display:flex; align-items:flex-end; justify-content:space-between; gap:12px;
+  padding:0 4px 12px;
+}
+.reward-supporters-head h2{margin:0 0 3px; font-size:18px; font-weight:700; color:var(--ink)}
+.reward-supporters-head p{margin:0; font-size:12px; color:var(--muted)}
+.reward-count{
+  flex:none; padding:4px 10px; border-radius:999px;
+  background:var(--accent-soft); color:var(--accent);
+  font-size:11.5px; font-weight:600; white-space:nowrap;
+}
+.reward-list{display:flex; flex-direction:column; gap:8px}
+.reward-empty{
+  display:flex; flex-direction:column; align-items:center; gap:5px;
+  padding:26px 18px; text-align:center;
+  background:rgba(255,255,255,.66); border:1px dashed rgba(0,47,167,.16); border-radius:20px;
+}
+.reward-empty-icon{
+  width:44px; height:44px; margin-bottom:3px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:var(--accent-soft); color:var(--accent); font-size:17px;
+}
+.reward-empty b{font-size:14px; color:var(--ink)}
+.reward-empty p{margin:0; font-size:12px; line-height:1.65; color:var(--muted)}
+
+.reward-supporter{
+  display:flex; align-items:center; gap:12px; padding:12px 14px;
+  background:var(--surface); border:1px solid var(--line); border-radius:18px;
+}
+.reward-avatar{
+  width:40px; height:40px; flex:0 0 40px; border-radius:50%;
+  display:flex; align-items:center; justify-content:center;
+  background:#E8EFFC; color:#35599F; font-size:15px; font-weight:700;
+}
+.reward-supporter:nth-child(4n+2) .reward-avatar{background:#FCEFE6; color:#B96B3E}
+.reward-supporter:nth-child(4n+3) .reward-avatar{background:#E7F4EC; color:#2E7D5B}
+.reward-supporter:nth-child(4n+4) .reward-avatar{background:#F0EAFB; color:#7655BF}
+.reward-supporter-body{flex:1; min-width:0; display:flex; flex-direction:column; gap:2px}
+.reward-supporter-body b{font-size:14px; font-weight:600; color:var(--ink); overflow-wrap:anywhere}
+.reward-supporter-body p{margin:0; font-size:12px; line-height:1.6; color:var(--muted); overflow-wrap:anywhere}
+.reward-supporter-body small{font-size:11px; color:var(--hint)}
+.reward-supporter-heart{flex:none; font-size:11px; color:rgba(192,85,63,.55)}
+.reward-privacy{
+  margin:12px 4px 0; font-size:11px; line-height:1.65; color:var(--hint); text-align:center;
+}
+
+/* 设置页入口图标 */
+#settings .tone-rose{background:#FBEAF0; color:#B84B72}
+
+/* 深色主题 */
+:root[data-theme="dark"] .reward-page{
+  background:linear-gradient(160deg,#0f141d 0%,#0e1219 55%,#111722 100%);
+  color:var(--ink);
+}
+:root[data-theme="dark"] .reward-back:active{background:rgba(255,255,255,.06)}
+:root[data-theme="dark"] .reward-card,
+:root[data-theme="dark"] .reward-supporter{background:var(--surface); border-color:var(--line); box-shadow:none}
+:root[data-theme="dark"] .reward-note,
+:root[data-theme="dark"] .reward-empty{background:rgba(30,36,48,.72); border-color:var(--line)}
+:root[data-theme="dark"] .reward-empty{border-style:dashed; border-color:rgba(110,147,255,.22)}
+:root[data-theme="dark"] .reward-save{background:var(--well); border-color:var(--line); color:var(--accent)}
+:root[data-theme="dark"] .reward-save:active{background:var(--accent-soft)}
+:root[data-theme="dark"] .reward-avatar{background:rgba(110,147,255,.18); color:#A9C0FF}
+:root[data-theme="dark"] .reward-supporter:nth-child(4n+2) .reward-avatar{background:rgba(244,160,100,.18); color:#F3B381}
+:root[data-theme="dark"] .reward-supporter:nth-child(4n+3) .reward-avatar{background:rgba(103,199,160,.18); color:#8CDBB8}
+:root[data-theme="dark"] .reward-supporter:nth-child(4n+4) .reward-avatar{background:rgba(167,139,250,.20); color:#C6B2FF}
+:root[data-theme="dark"] .reward-supporter-heart{color:rgba(232,120,106,.7)}
+:root[data-theme="dark"] #settings .tone-rose{background:rgba(236,120,160,.16); color:#F0A3C0}
+
+@media(max-width:360px){
+  .reward-scroll{padding-left:12px; padding-right:12px}
+  .reward-card{padding:16px 12px 14px; border-radius:22px}
+  .reward-slogan{font-size:12.5px}
+  .reward-qr{width:min(70vw,250px)}
+  .reward-note{font-size:12px; padding:12px 13px}
+}
+@media(prefers-reduced-motion:reduce){
+  .reward-page:not([hidden]){animation:none}
+}

@@ -24,6 +24,7 @@
   <link href="account-experience.css" rel="stylesheet"/>
   <link href="record-experience.css" rel="stylesheet"/>
   <link href="theme-klein.css" rel="stylesheet"/>
+  <link href="reward.css" rel="stylesheet"/>
  </head>
  <body class="native-app">
   <main class="workspace">
@@ -409,6 +410,16 @@
        <button class="settings-item danger" id="clear-bills-entry" type="button" onclick="confirmClearBills()">
         <span class="settings-item-icon tone-red"><i aria-hidden="true" class="fa-solid fa-trash-can"></i></span>
         <span class="settings-item-text"><b>清空账单</b><small>删除全部流水，账户与分类保留</small></span>
+        <span class="chevron" aria-hidden="true">›</span>
+       </button>
+      </div>
+     </div>
+     <div class="settings-group">
+      <h2 class="settings-group-title">支持作者</h2>
+      <div class="card settings-list">
+       <button class="settings-item" id="reward-entry" type="button" onclick="RewardUI.open()">
+        <span class="settings-item-icon tone-rose"><i aria-hidden="true" class="fa-solid fa-heart"></i></span>
+        <span class="settings-item-text"><b>赞赏与名单</b><small>赞赏码与感谢名单 · 完全自愿，不解锁功能</small></span>
         <span class="chevron" aria-hidden="true">›</span>
        </button>
       </div>
@@ -818,6 +829,36 @@
   </dialog>
   <dialog id="wheel-sheet" aria-labelledby="wheel-sheet-title"><div class="sheet-heading"><h2 id="wheel-sheet-title">修改交易时间</h2><button aria-label="关闭" onclick="closeWheelSheet()">×</button></div><div id="wheel-sheet-content"></div></dialog>
   <dialog id="detailDialog" aria-labelledby="setup-title"><div id="detailContent"></div></dialog>
+ <section aria-label="赞赏与名单" class="reward-page" hidden id="reward-page">
+  <header class="reward-header">
+   <button aria-label="返回我的" class="reward-back" id="reward-back" type="button">
+    <i aria-hidden="true" class="fa-solid fa-chevron-left"></i>
+   </button>
+   <b>赞赏与名单</b>
+   <span aria-hidden="true" class="reward-header-space"></span>
+  </header>
+  <div class="reward-scroll" id="reward-scroll">
+   <section aria-label="赞赏码" class="reward-card">
+    <span class="reward-badge"><i aria-hidden="true" class="fa-solid fa-heart"></i><span>赞赏支持</span></span>
+    <img alt="柒七的微信赞赏码" class="reward-qr" decoding="async" height="550" id="reward-qr" src="reward/reward-qr.png" width="550"/>
+    <p class="reward-owner">柒七 · 微信赞赏码</p>
+    <p class="reward-slogan">每一笔都有数，每一份支持也记在心里</p>
+    <button class="reward-save" id="reward-save" type="button">
+     <i aria-hidden="true" class="fa-solid fa-file-arrow-down"></i>
+     <span>保存赞赏码到相册</span>
+    </button>
+   </section>
+   <p class="reward-note">柒账免费开源、无广告、不联网。如果它帮到了你，欢迎随意赞赏支持作者，金额不限、完全自愿；赞赏不解锁任何功能，也不影响后续使用与更新。</p>
+   <section aria-label="赞赏名单" class="reward-supporters">
+    <div class="reward-supporters-head">
+     <div><h2>赞赏名单</h2><p>每一份支持都记在心里</p></div>
+     <span class="reward-count" id="reward-count">0 位</span>
+    </div>
+    <div class="reward-list" id="reward-list"></div>
+    <p class="reward-privacy">名单仅展示已同意公开的昵称，如需匿名或不上榜可联系作者。</p>
+   </section>
+  </div>
+ </section>
   <div class="toast" role="status">
   </div>
   <div hidden id="manual-shade"></div>
@@ -831,6 +872,8 @@
    <script src="account-experience.js"></script>
    <script src="record-experience.js"></script>
    <script src="category-tree.js"></script>
+  <script src="reward-supporters.js"></script>
+  <script src="reward.js"></script>
   <script src="app.js">
   </script>
   <script src="permission.js"></script>
