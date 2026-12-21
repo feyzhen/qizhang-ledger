@@ -14,6 +14,14 @@ const RecordExperience=(()=>{
  function manualFields(reset=false){
   if(reset)manual={accountUid:defaultAccount()?.uid||null,accountSpecified:true,occurredAt:Date.now()};
   if(!$('manual-account'))return;
+  const transfer=manualType==='transfer';
+  const accountTime=$('manual-account').parentElement;
+  $('manual-account').style.display=transfer?'none':'';
+  if(accountTime){
+   accountTime.style.gridTemplateColumns=transfer?'1fr':'';
+   const dateCell=accountTime.querySelector('.manual-date');
+   if(dateCell)dateCell.style.borderTop=transfer?'0':'';
+  }
   const a=accounts.find(a=>a.uid===manual.accountUid);
   $('manual-account').innerHTML=(a?AccountExperience.symbol(a):icon('wallet'))+`<span>${manualType==='income'?'存入账户':'支出账户'}：${escapeText(accountLabel(manual.accountUid))}</span>`+icon('chevron-down');
   $('manual-date-label').textContent=localTime(manual.occurredAt).slice(0,10)===localTime(Date.now()).slice(0,10)?'今天':localTime(manual.occurredAt).slice(5,10).replace('-','月')+'日';
