@@ -817,7 +817,8 @@ class LedgerWebBridge(private val activity: MainActivity) {
         JSONObject().put("ok", true)
             .put("theme", prefs.getString("theme", "system") ?: "system")
             .put("defaultPage", prefs.getString("defaultPage", "ledger") ?: "ledger")
-            .put("statsType", prefs.getString("statsType", "balance") ?: "balance").toString()
+            .put("statsType", prefs.getString("statsType", "balance") ?: "balance")
+            .put("systemDark", activity.systemIsDark()).toString()
     } catch (_: Exception) { failure("偏好读取失败").toString() }
 
     @JavascriptInterface

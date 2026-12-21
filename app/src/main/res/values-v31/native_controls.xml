@@ -1,5 +1,13 @@
 <resources>
     <color name="native_control_surface">#EBFFFFFF</color>
+    <style name="NativeControlsThemeDark" parent="NativeControlsTheme">
+        <item name="android:windowBackground">#0E1219</item>
+        <item name="android:statusBarColor">#0E1219</item>
+        <item name="android:navigationBarColor">#0E1219</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:windowSplashScreenBackground">#0E1219</item>
+    </style>
     <style name="NativeControlsDialog" parent="NativeControlsDialogBase">
         <item name="android:windowBackgroundBlurRadius">24dp</item>
         <item name="android:windowBlurBehindEnabled">true</item>

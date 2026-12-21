@@ -11,6 +11,13 @@
         <item name="android:datePickerDialogTheme">@style/NativeControlsDialog</item>
         <item name="android:timePickerDialogTheme">@style/NativeControlsDialog</item>
     </style>
+    <style name="NativeControlsThemeDark" parent="NativeControlsTheme">
+        <item name="android:windowBackground">#0E1219</item>
+        <item name="android:statusBarColor">#0E1219</item>
+        <item name="android:navigationBarColor">#0E1219</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+    </style>
     <style name="NativeControlsDialog" parent="NativeControlsDialogBase"/>
     <style name="NativeControlsDialogBase" parent="android:style/Theme.Material.Light.Dialog.Alert">
         <item name="android:datePickerStyle">@style/NativeControlsDatePicker</item>

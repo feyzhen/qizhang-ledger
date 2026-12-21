@@ -4,10 +4,10 @@ const native=window.LedgerNative;
 /* 显示与偏好：只保存在本机 WebView localStorage，默认值保持原有行为 */
 const QizhangPrefs={maskAssets:false,hideZero:false,haptics:true,ledgerFilter:'all',theme:'system',defaultPage:'ledger',statsType:'balance'};
 try{const saved=JSON.parse(localStorage.getItem('qizhang.prefs.v1')||'{}');if(saved&&typeof saved==='object'){for(const key of ['maskAssets','hideZero','haptics'])if(typeof saved[key]==='boolean')QizhangPrefs[key]=saved[key];if(['all','expense','income'].includes(saved.ledgerFilter))QizhangPrefs.ledgerFilter=saved.ledgerFilter;if(['system','light','dark'].includes(saved.theme))QizhangPrefs.theme=saved.theme;if(['ledger','stats','assets','settings'].includes(saved.defaultPage))QizhangPrefs.defaultPage=saved.defaultPage;if(['balance','expense','income'].includes(saved.statsType))QizhangPrefs.statsType=saved.statsType}}catch(_){}
-try{const nativePrefs=native?.uiPreferences?JSON.parse(native.uiPreferences()):null;if(nativePrefs?.ok){if(['system','light','dark'].includes(nativePrefs.theme))QizhangPrefs.theme=nativePrefs.theme;if(['ledger','stats','assets','settings'].includes(nativePrefs.defaultPage))QizhangPrefs.defaultPage=nativePrefs.defaultPage;if(['balance','expense','income'].includes(nativePrefs.statsType))QizhangPrefs.statsType=nativePrefs.statsType}}catch(_){}
+let systemDarkOverride=null;
+try{const nativePrefs=native?.uiPreferences?JSON.parse(native.uiPreferences()):null;if(nativePrefs?.ok){if(['system','light','dark'].includes(nativePrefs.theme))QizhangPrefs.theme=nativePrefs.theme;if(['ledger','stats','assets','settings'].includes(nativePrefs.defaultPage))QizhangPrefs.defaultPage=nativePrefs.defaultPage;if(['balance','expense','income'].includes(nativePrefs.statsType))QizhangPrefs.statsType=nativePrefs.statsType;if(typeof nativePrefs.systemDark==='boolean')systemDarkOverride=nativePrefs.systemDark}}catch(_){}
 window.QizhangPrefs=QizhangPrefs;
 function saveQizhangPrefs(){try{localStorage.setItem('qizhang.prefs.v1',JSON.stringify(QizhangPrefs))}catch(_){}try{native?.setUiPreference?.('theme',QizhangPrefs.theme);native?.setUiPreference?.('defaultPage',QizhangPrefs.defaultPage);native?.setUiPreference?.('statsType',QizhangPrefs.statsType)}catch(_){}}
-let systemDarkOverride=null;
 const systemDark=()=>systemDarkOverride!=null?systemDarkOverride:!!(window.matchMedia&&matchMedia('(prefers-color-scheme: dark)').matches);
 function resolvedTheme(){return QizhangPrefs.theme==='system'?(systemDark()?'dark':'light'):QizhangPrefs.theme}
 function applyTheme(notifyNative=true){const theme=resolvedTheme();document.documentElement.dataset.theme=theme;if(notifyNative){try{native?.setTheme?.(QizhangPrefs.theme)}catch(_){}}return theme}
@@ -103,6 +103,7 @@ function render(){
  bindSwipeRows();
  document.querySelectorAll('[data-filter]').forEach(e=>{e.classList.toggle('active',e.dataset.filter===filter);e.setAttribute('aria-pressed',String(e.dataset.filter===filter))});
  drawSettings();
+ document.documentElement.classList.remove('booting');
 }
 // Keep unchanged rows alive across native snapshot updates. Replacing a button
 // between touch-down and touch-up cancels its click in Android WebView.

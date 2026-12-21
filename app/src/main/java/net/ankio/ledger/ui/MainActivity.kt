@@ -67,7 +67,9 @@ class MainActivity : Activity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
-        setTheme(R.style.NativeControlsTheme)
+        // Pick the launch window theme before the first frame so dark/system-dark users never see a light flash.
+        val launchMode = storedTheme()
+        setTheme(if (launchMode == "dark" || (launchMode == "system" && systemIsDark())) R.style.NativeControlsThemeDark else R.style.NativeControlsTheme)
         super.onCreate(savedInstanceState)
         billReports.restore()
         pendingCaptureRepair=intent.action==net.ankio.ledger.capture.CaptureHealth.REPAIR
@@ -187,8 +189,7 @@ class MainActivity : Activity() {
             insets
         }
         setContentView(outer)
-        val uiPrefs = getSharedPreferences("qizhang.ui", MODE_PRIVATE)
-        applyTheme(uiPrefs.getString("theme", "system") ?: "system")
+        applyTheme(storedTheme())
         outer.requestApplyInsets()
         if (Build.VERSION.SDK_INT >= 33) onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT) { handleBack() }
         requestFeedbackPermission()
@@ -267,8 +268,10 @@ class MainActivity : Activity() {
         if (syncToWeb) syncSystemDarkToWeb(systemDark)
     }
 
+    internal fun storedTheme(): String = getSharedPreferences("qizhang.ui", MODE_PRIVATE).getString("theme", "system") ?: "system"
+
     /** Explicit YES/NO from UiModeManager is authoritative even when resources.configuration lags after resume. */
-    private fun systemIsDark(config: Configuration = resources.configuration): Boolean {
+    internal fun systemIsDark(config: Configuration = resources.configuration): Boolean {
         val explicit = runCatching { getSystemService(UiModeManager::class.java)?.nightMode }.getOrNull()
         if (explicit == UiModeManager.MODE_NIGHT_YES) return true
         if (explicit == UiModeManager.MODE_NIGHT_NO) return false
@@ -332,11 +335,11 @@ class MainActivity : Activity() {
             else { ledger.channels.set(channel, false); ledger.changed(); message("尚未获得授权，功能未开启") }
         }
         if (::webView.isInitialized) { webView.onResume(); refresh();permissionSetup.resume();resumeCaptureRepair() }
-        applyTheme(getSharedPreferences("qizhang.ui", MODE_PRIVATE).getString("theme", "system") ?: "system")
+        applyTheme(storedTheme())
     }
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyTheme(getSharedPreferences("qizhang.ui", MODE_PRIVATE).getString("theme", "system") ?: "system", newConfig)
+        applyTheme(storedTheme(), newConfig)
     }
     override fun onNewIntent(intent:Intent) {
         super.onNewIntent(intent);setIntent(intent)
