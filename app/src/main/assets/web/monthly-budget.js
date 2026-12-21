@@ -22,9 +22,9 @@ window.MonthlyBudget=(()=>{
   if(!cents||document.hidden||!control.getClientRects().length)return;
   const previous=seen.get(key)||0;
   if(previous===target)return;
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches||window.LedgerNative?.reportReduceMotion?.()||!fill.animate){seen.set(key,target);return}
+  if(window.QizhangMotion?.reduced?.()||matchMedia('(prefers-reduced-motion: reduce)').matches||window.LedgerNative?.reportReduceMotion?.()||!fill.animate){seen.set(key,target);return}
   animationKey=next;
-  animation=fill.animate([{transform:`scaleX(${previous})`},{transform:`scaleX(${target})`}],{duration:700,easing:'cubic-bezier(.16,1,.3,1)'});
+  animation=fill.animate([{transform:`scaleX(${previous})`},{transform:`scaleX(${target})`}],{duration:window.QizhangMotion?QizhangMotion.duration(700):700,easing:'cubic-bezier(.16,1,.3,1)'});
   animation.onfinish=()=>{seen.set(key,target);animation=null;animationKey=''};
  }
  function stop(){if(animation){animation.cancel();animation=null}animationKey=''}

@@ -261,6 +261,10 @@ class LedgerWebBridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun reportReduceMotion():Boolean=android.provider.Settings.Global.getFloat(activity.contentResolver,android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,1f)==0f
 
+    /** System animation speed factor (0 = off, 0.5 = fast, 1 = default, up to 10). */
+    @JavascriptInterface
+    fun animatorScale():String=activity.animatorScale().toString()
+
     @JavascriptInterface
     fun exportBills(format:String) {
         if(format !in setOf("general","qianji","alipay","wechat"))return

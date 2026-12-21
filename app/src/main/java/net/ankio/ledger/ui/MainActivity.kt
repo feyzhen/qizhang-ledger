@@ -166,6 +166,7 @@ class MainActivity : Activity() {
                 override fun onPageFinished(view: WebView?, url: String?) {
                     ready = true
                     syncSystemDarkToWeb(systemIsDark())
+                    syncMotionScaleToWeb()
                     dispatch("fontScale", resources.configuration.fontScale.toString())
                     savedPageState?.let { state -> dispatch("restoreState", state) }
                     savedPageState = null
@@ -284,6 +285,19 @@ class MainActivity : Activity() {
         }
     }
 
+    /** System Animator duration scale (Developer options): 0 = animations off, 0.5 = faster, 1 = normal. */
+    internal fun animatorScale(): Float = runCatching {
+        android.provider.Settings.Global.getFloat(contentResolver, android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+    }.getOrDefault(1f).let { value ->
+        if (!value.isFinite() || value <= 0f) 0f else value.coerceAtMost(10f)
+    }
+
+    private fun syncMotionScaleToWeb() {
+        if (::webView.isInitialized && ready) {
+            webView.evaluateJavascript("window.QizhangMotion&&window.QizhangMotion.apply(${animatorScale()})", null)
+        }
+    }
+
     private fun missing() = WebResourceResponse("text/plain", "UTF-8", 404, "Not Found", emptyMap(), ByteArrayInputStream(ByteArray(0)))
     fun refresh() {
         // Capture continues in the background; rebuild the WebView only when it is visible.
@@ -336,6 +350,7 @@ class MainActivity : Activity() {
         }
         if (::webView.isInitialized) { webView.onResume(); refresh();permissionSetup.resume();resumeCaptureRepair() }
         applyTheme(storedTheme())
+        syncMotionScaleToWeb()
     }
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)

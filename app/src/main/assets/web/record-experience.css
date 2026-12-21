@@ -51,7 +51,7 @@
 .reference-record .reimbursement-segment{display:none}
 .reference-record .reference-switch{display:block;position:relative;flex:0 0 44px;width:44px;min-width:44px;min-height:44px;height:44px;border:0;padding:0;background:transparent!important}
 .reference-switch:before{content:'';position:absolute;left:2px;right:0;top:9px;height:26px;border-radius:20px;background:#c7d0d4}
-.reference-switch:after{content:'';position:absolute;left:4px;top:11px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform .15s}
+.reference-switch:after{content:'';position:absolute;left:4px;top:11px;width:22px;height:22px;border-radius:50%;background:#fff;transition:transform calc(.15s * var(--motion-scale, 1))}
 .reference-switch[aria-checked=true]:before{background:linear-gradient(100deg,#0942d5,#2157e3)}
 .reference-switch[aria-checked=true]:after{transform:translateX(16px)}
 .reference-record .note-row{justify-content:flex-start;gap:19px;color:#6e7786;min-height:44px!important}

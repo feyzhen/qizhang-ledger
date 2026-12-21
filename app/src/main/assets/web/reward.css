@@ -11,7 +11,7 @@
   color:var(--ink);
 }
 .reward-page[hidden]{display:none!important}
-.reward-page:not([hidden]){animation:rewardPageIn .18s ease-out}
+.reward-page:not([hidden]){animation:rewardPageIn calc(.18s * var(--motion-scale, 1)) ease-out}
 @keyframes rewardPageIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
 
 .reward-header{

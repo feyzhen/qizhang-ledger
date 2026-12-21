@@ -1,6 +1,9 @@
 'use strict';
 const $=id=>document.getElementById(id);
 const native=window.LedgerNative;
+/* 动画速度跟随系统「动画程序时长缩放」：0=关闭，0.5=半速时长，1=默认，最高 10 倍 */
+const QizhangMotion=(()=>{let scale=1;function apply(value){const n=Number(value);scale=Number.isFinite(n)&&n>=0?Math.min(n,10):1;document.documentElement.style.setProperty('--motion-scale',String(scale));document.documentElement.classList.toggle('motion-reduced',scale===0);return scale}function sync(){try{const value=Number(window.LedgerNative?.animatorScale?.());if(Number.isFinite(value))apply(value)}catch(_){}}function duration(ms){return Math.max(0,Math.round(Number(ms||0)*scale))}function reduced(){return scale===0||!!(window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches)}sync();return{apply,sync,duration,reduced,get scale(){return scale}}})();
+window.QizhangMotion=QizhangMotion;
 /* 显示与偏好：只保存在本机 WebView localStorage，默认值保持原有行为 */
 const QizhangPrefs={maskAssets:false,hideZero:false,haptics:true,ledgerFilter:'all',theme:'system',defaultPage:'ledger',statsType:'balance'};
 try{const saved=JSON.parse(localStorage.getItem('qizhang.prefs.v1')||'{}');if(saved&&typeof saved==='object'){for(const key of ['maskAssets','hideZero','haptics'])if(typeof saved[key]==='boolean')QizhangPrefs[key]=saved[key];if(['all','expense','income'].includes(saved.ledgerFilter))QizhangPrefs.ledgerFilter=saved.ledgerFilter;if(['system','light','dark'].includes(saved.theme))QizhangPrefs.theme=saved.theme;if(['ledger','stats','assets','settings'].includes(saved.defaultPage))QizhangPrefs.defaultPage=saved.defaultPage;if(['balance','expense','income'].includes(saved.statsType))QizhangPrefs.statsType=saved.statsType}}catch(_){}
@@ -299,7 +302,7 @@ function viewHistory(sequence){
  $('sheet').classList.add('capture-viewer');
  const pages=$('capture-pages');let current=index;
  const describe=()=>{const item=history[current];$('sheet-title').textContent=`${historyKind(item)} · ${current+1} / ${history.length}`;$('capture-position').textContent=`${current+1} / ${history.length}`;$('capture-previous').disabled=current===0;$('capture-next').disabled=current===history.length-1;$('capture-description').innerHTML=`<p class="capture-caption">${localTime(item.at).replace('T',' ')}${item.refundedCents?` · 已退 ¥${money(item.refundedCents)} · 实付 ¥${money(item.amountCents)}`:''}</p>${item.rawText?`<details class="capture-original"><summary>查看识别原文</summary><div class="raw-text">${escapeText(item.rawText)}</div></details>`:''}`};
- const move=delta=>pages.scrollTo({left:Math.max(0,Math.min(history.length-1,current+delta))*pages.clientWidth,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'});
+ const move=delta=>pages.scrollTo({left:Math.max(0,Math.min(history.length-1,current+delta))*pages.clientWidth,behavior:(window.QizhangMotion?.reduced?.()||matchMedia('(prefers-reduced-motion: reduce)').matches)?'auto':'smooth'});
  $('capture-previous').onclick=()=>move(-1);$('capture-next').onclick=()=>move(1);
  pages.onkeydown=e=>{if(e.key==='ArrowLeft'||e.key==='ArrowRight'){e.preventDefault();move(e.key==='ArrowLeft'?-1:1)}};
  pages.onscroll=()=>{const next=Math.max(0,Math.min(history.length-1,Math.round(pages.scrollLeft/Math.max(1,pages.clientWidth))));if(next!==current){current=next;describe()}};

@@ -10,7 +10,7 @@
 .report-form legend{font-size:14px;font-weight:600;color:#262d3f;margin-bottom:12px}
 .report-form legend>span{font-size:12px;font-weight:400;color:#52596b;margin-left:8px}
 .report-shortcuts{display:flex;background:#e6e8ec;border-radius:12px;padding:4px;margin-bottom:14px}
-.report-shortcuts>button{min-height:44px;flex:1;background:transparent;color:#42495b;font:inherit;font-size:13px;border-radius:9px;padding:8px;transition:background-color 180ms ease,color 180ms ease,box-shadow 180ms ease}
+.report-shortcuts>button{min-height:44px;flex:1;background:transparent;color:#42495b;font:inherit;font-size:13px;border-radius:9px;padding:8px;transition:background-color calc(180ms * var(--motion-scale, 1)) ease,color calc(180ms * var(--motion-scale, 1)) ease,box-shadow calc(180ms * var(--motion-scale, 1)) ease}
 .report-shortcuts>button[aria-pressed=true]{background:#fff;color:#202d4d;font-weight:600;box-shadow:0 2px 5px #262c3c21}
 .report-date-range{display:grid;grid-template-columns:minmax(0,1fr) 26px minmax(0,1fr);column-gap:10px;align-items:center;width:100%;min-height:56px;padding:0 12px;border:1px solid #949caf;border-radius:14px;background:#fff;color:#252c3e}
 .report-date-endpoint{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:0;min-height:54px;margin:0;padding:6px 0;box-sizing:border-box;cursor:pointer}
@@ -52,7 +52,7 @@
 .report-footer{flex:none;padding:14px 22px max(20px,env(safe-area-inset-bottom));background:#f6f7f9;border-top:1px solid #d9dce5}
 .report-footer>.primary{display:flex;align-items:center;justify-content:center;gap:14px;width:100%;min-height:54px;border-radius:14px;font:inherit;font-size:15px;font-weight:600;background:#23386e;color:#fff;box-shadow:none;text-shadow:none}
 .bill-report-root button{touch-action:manipulation;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
-.report-footer button,.report-date-range,.report-filter-trigger,.report-more-rows{transition:background-color 160ms ease,transform 160ms ease}
+.report-footer button,.report-date-range,.report-filter-trigger,.report-more-rows{transition:background-color calc(160ms * var(--motion-scale, 1)) ease,transform calc(160ms * var(--motion-scale, 1)) ease}
 .report-footer button:active:not(:disabled),.report-date-range:active,.report-filter-trigger:active,.report-more-rows:active:not(:disabled){transform:translateY(1px)}
 .report-footer>.primary:active:not(:disabled){background:#192b58}
 .bill-report-root button:disabled{opacity:.6;cursor:default}

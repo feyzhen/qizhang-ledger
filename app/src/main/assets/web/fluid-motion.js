@@ -17,7 +17,7 @@ window.FluidMotion=(()=>{
   document.documentElement.classList.add('motion-active');
   // 兜底：异常中断时也要恢复模糊，避免长期停留在无模糊状态。
   clearTimeout(window._motionFallback);
-  window._motionFallback=setTimeout(()=>document.documentElement.classList.remove('motion-active'),1200);
+  window._motionFallback=setTimeout(()=>document.documentElement.classList.remove('motion-active'),window.QizhangMotion?Math.max(800,window.QizhangMotion.duration(1200)+150):1400);
  }
  function run(panel,origin,reverse,done,shade){
   const interrupted=!!panel._morph,style=getComputedStyle(panel);
@@ -30,7 +30,7 @@ window.FluidMotion=(()=>{
   const shadeOpacity=shadeStyle?(panel._fade?shadeStyle.opacity:reverse?'1':'0'):0;
   const background=panel._surface?.style.background||style.background;
   stop(panel);
-  if(matchMedia('(prefers-reduced-motion: reduce)').matches||!panel.animate){done();return}
+  if(window.QizhangMotion?.reduced?.()||matchMedia('(prefers-reduced-motion: reduce)').matches||!panel.animate){done();return}
   const target=box(panel.getBoundingClientRect()),source=origin&&origin.width>0&&origin.height>0?box(origin):{left:innerWidth/2-72,top:innerHeight-76,width:144,height:48};
   const finalRadius=getComputedStyle(panel).borderRadius;
   const begin=current||(reverse?target:source),end=reverse?source:target;
@@ -50,7 +50,7 @@ window.FluidMotion=(()=>{
    reveals.push({offset:t,clipPath:clip(r,round),opacity:reverse?start*(1-reveal):start+(1-start)*reveal});
   }
   if(presented)reveals[0]={...reveals[0],...presented};
-  const timing={duration:reverse?280:420,easing:'linear',fill:'both'};
+  const baseDuration=reverse?280:420,timing={duration:window.QizhangMotion?window.QizhangMotion.duration(baseDuration):baseDuration,easing:'linear',fill:'both'};
   // Geometry follows a critically damped curve, with no overshoot at the viewport edge.
   const shape=surface.animate(frames,timing),easing='cubic-bezier(.2,.8,.2,1)';
   // The surface stays opaque. Fading its parent would expose the ledger through

@@ -147,13 +147,13 @@ const BillReportUI=(()=>{
    element('report-root').classList.add('is-printing');const feed=element('report-root').querySelector('.receipt-window');feed.style.height='0px';
    requestAnimationFrame(()=>{
     const paper=element('report-receipt');if(!paper||view!=='receipt'||!element('report-root').classList.contains('is-printing'))return;
-    if(matchMedia('(prefers-reduced-motion: reduce)').matches||window.LedgerNative?.reportReduceMotion?.()||!feed.animate){finishMotion();return}
+    if(window.QizhangMotion?.reduced?.()||matchMedia('(prefers-reduced-motion: reduce)').matches||window.LedgerNative?.reportReduceMotion?.()||!feed.animate){finishMotion();return}
     // Abdul Qadir Khan's MIT receipt-printer reveals paper in 3px motor advances.
     // The whole page receives the paper; only the printer mouth occludes the feed.
     // Attribution remains in receipt-interaction-LICENSE.txt. Data never animates.
     const height=paper.offsetHeight+24,steps=48;
     const frames=Array.from({length:steps+1},(_,step)=>({height:`${Math.round(height*step/steps/3)*3}px`,offset:step/steps,easing:'steps(2,end)'}));
-    animation=feed.animate(frames,{duration:1450});animation.onfinish=finishMotion;
+    animation=feed.animate(frames,{duration:window.QizhangMotion?QizhangMotion.duration(1450):1450});animation.onfinish=finishMotion;
    });
   }
   remember();
