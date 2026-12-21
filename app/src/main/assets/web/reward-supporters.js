@@ -14,4 +14,5 @@
    ========================================================================== */
 window.QIZHANG_REWARD_SUPPORTERS = [
   { name: '空白', avatar: 'reward/avatar-01.jpg', amount: '¥0.99', date: '2026-12-22' },
+  { name: '小强', avatar: 'reward/avatar-02.jpg', amount: '¥6.66', date: '2026-12-22' },
 ];
