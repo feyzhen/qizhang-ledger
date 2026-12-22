@@ -364,7 +364,7 @@ class MainActivity : Activity() {
         pendingChannel?.let { channel ->
             pendingChannel = null
             if (channel == ChannelSettings.Channel.OCR) showBackgroundSetup(true)
-            else if (ledger.channels.permitted(channel)) enableChannel(channel)
+            else if (ledger.channels.systemGranted(channel)) enableChannel(channel)
             else { ledger.channels.set(channel, false); ledger.changed(); message("尚未获得授权，功能未开启") }
         }
         if (::webView.isInitialized) { webView.onResume(); refresh();permissionSetup.resume();resumeCaptureRepair() }
@@ -411,8 +411,23 @@ class MainActivity : Activity() {
             return
         }
         restoreEnabledCapture(captureRestoreEpoch)
+        if(ledger.channels.systemGranted(ChannelSettings.Channel.OCR) && ScreenCaptureService.current==null) {
+            openAccessibilityDetails()
+            message("请在系统页面关闭再开启页面识别，服务将自动恢复")
+            return
+        }
         if(ledger.channels.enabled(ChannelSettings.Channel.OCR))permissionSetup.start(ChannelSettings.Channel.OCR)
         else permissionSetup.startAutomatic()
+    }
+    private fun openAccessibilityDetails():Boolean {
+        val component = net.ankio.ledger.capture.captureServiceComponent(this)
+        val detail = Intent("android.settings.ACCESSIBILITY_DETAILS_SETTINGS")
+            .putExtra(Intent.EXTRA_COMPONENT_NAME, component.flattenToString())
+        return try { startActivity(detail); true }
+        catch (_: Exception) {
+            try { startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)); true }
+            catch (_: Exception) { false }
+        }
     }
     override fun onPause() {
         captureRestoreResumed=false;++captureRestoreEpoch
@@ -631,7 +646,7 @@ class MainActivity : Activity() {
         } catch (_: Exception) { pendingChannel = null; message("无法打开授权页面，请在系统设置中授权") }
     }
     private fun enableChannel(channel: ChannelSettings.Channel) {
-        if (!ledger.channels.permitted(channel)) return
+        if (!ledger.channels.systemGranted(channel)) return
         if (channel.capture && permissionSetup.backgroundNeedsReview()) {
             permissionSetup.start(channel); return
         }

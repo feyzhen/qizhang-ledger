@@ -238,7 +238,7 @@ object DiagnosticsBundle {
             .put("batteryOptimizationIgnored", runCatching { power?.isIgnoringBatteryOptimizations(app.packageName) ?: false }.getOrDefault(false))
             .put("notificationsEnabled", runCatching { app.getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled() }.getOrDefault(false))
             .put("accessibilityServiceConnected", net.ankio.ledger.capture.ScreenCaptureService.current != null)
-            .put("accessibilityServiceEnabledInSettings", runCatching { app.channels.permitted(ChannelSettings.Channel.OCR) }.getOrDefault(false))
+            .put("accessibilityServiceEnabledInSettings", runCatching { app.channels.systemGranted(ChannelSettings.Channel.OCR) }.getOrDefault(false))
             .put("memory", JSONObject()
                 .put("availBytes", memory.availMem).put("totalBytes", memory.totalMem).put("lowMemory", memory.lowMemory)
                 .put("appMaxHeapBytes", runtime.maxMemory()).put("appUsedHeapBytes", runtime.totalMemory() - runtime.freeMemory()))

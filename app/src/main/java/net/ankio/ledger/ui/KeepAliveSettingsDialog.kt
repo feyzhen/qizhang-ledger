@@ -204,7 +204,8 @@ internal class KeepAliveSettingsDialog(
         val s = settings
         if (!s.enabled) return "后台保活已关闭"
         if (!app.channels.captureEnabled()) return "尚未开启支付自动识别或摇一摇识别"
-        if (!app.channels.permitted(net.ankio.ledger.capture.ChannelSettings.Channel.OCR)) return "页面识别权限尚未开启"
+        if (!app.channels.systemGranted(net.ankio.ledger.capture.ChannelSettings.Channel.OCR)) return "页面识别权限尚未开启"
+        if (ScreenCaptureService.current == null) return "页面识别服务未连接，请重新开关无障碍"
         val parts = mutableListOf<String>()
         parts += when {
             !s.notificationEnabled -> "常驻通知已关闭"
@@ -215,7 +216,6 @@ internal class KeepAliveSettingsDialog(
         parts += when {
             !s.overlayEnabled -> "透明悬浮窗已关闭"
             ScreenCaptureService.current?.keepAliveOverlayAttached() == true -> "透明悬浮窗已挂载"
-            ScreenCaptureService.current == null -> "页面识别未连接，悬浮窗待挂载"
             else -> "透明悬浮窗待挂载"
         }
         if (Build.VERSION.SDK_INT >= 33 && !KeepAliveController.notificationsGranted(activity)) parts += "通知权限未开启"

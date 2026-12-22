@@ -366,7 +366,7 @@ open class ScreenCaptureService:AccessibilityService() {
     }
     private fun syncKeepAliveOverlayNow() {
         if(current!==this || releasing) { hideKeepAliveOverlay();return }
-        if(!ledger.keepAliveSettings.canOverlay() || !ledger.channels.captureEnabled() || !ledger.channels.permitted(ChannelSettings.Channel.OCR)) { hideKeepAliveOverlay();return }
+        if(!ledger.keepAliveSettings.canOverlay() || !ledger.channels.captureEnabled() || !ledger.channels.systemGranted(ChannelSettings.Channel.OCR)) { hideKeepAliveOverlay();return }
         if(keepAliveOverlay?.isAttached==true)return
         keepAliveHandler.removeCallbacks(keepAliveOverlayRetry)
         keepAliveOverlay?.close();keepAliveOverlay=null

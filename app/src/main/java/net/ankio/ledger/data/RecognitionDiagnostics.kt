@@ -12,7 +12,7 @@ object RecognitionDiagnostics {
     fun permissions(app:net.ankio.ledger.LedgerApp):JSONObject {
         val channels=JSONObject()
         listOf(net.ankio.ledger.capture.ChannelSettings.Channel.OCR).forEach { channel ->
-            channels.put(channel.key,JSONObject().put("enabled",app.channels.enabled(channel)).put("permitted",app.channels.permitted(channel)).put("generation",app.channels.generation(channel)))
+            channels.put(channel.key,JSONObject().put("enabled",app.channels.enabled(channel)).put("permitted",app.channels.permitted(channel)).put("granted",app.channels.systemGranted(channel)).put("connected",net.ankio.ledger.capture.ScreenCaptureService.current!=null).put("generation",app.channels.generation(channel)))
         }
         val background=app.getSharedPreferences("background_setup",android.content.Context.MODE_PRIVATE)
         val batteryExempt=app.getSystemService(android.os.PowerManager::class.java).isIgnoringBatteryOptimizations(app.packageName)

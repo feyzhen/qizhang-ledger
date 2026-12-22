@@ -75,7 +75,7 @@ class LedgerWebBridge(private val activity: MainActivity) {
 
     private fun snapshotViewData(month:String,search:String,limit:Int,direction:String,known:String):JSONObject = try {
         val read=LedgerReadView(app.store)
-        val key="${app.revision.value}|$month|$search|$limit|$direction|${System.currentTimeMillis()/30_000}|${app.channels.permitted(ChannelSettings.Channel.OCR)}|${net.ankio.ledger.capture.CaptureRuntime.running}|${net.ankio.ledger.capture.ScreenCaptureService.current!=null}"
+        val key="${app.revision.value}|$month|$search|$limit|$direction|${System.currentTimeMillis()/30_000}|${app.channels.permitted(ChannelSettings.Channel.OCR)}|${app.channels.systemGranted(ChannelSettings.Channel.OCR)}|${net.ankio.ledger.capture.CaptureRuntime.running}|${net.ankio.ledger.capture.ScreenCaptureService.current!=null}"
         if(known==key)JSONObject().put("ok",true).put("unchanged",true)
         else {
             val view=read.records(month,search,limit=200,direction=direction)
@@ -166,6 +166,8 @@ class LedgerWebBridge(private val activity: MainActivity) {
             val state = JSONObject()
                 .put("enabled", app.channels.enabled(channel))
                 .put("permitted", app.channels.permitted(channel))
+                .put("granted", app.channels.systemGranted(channel))
+                .put("connected", net.ankio.ledger.capture.ScreenCaptureService.current != null)
             channels.put(channel.key, state)
         }
         val accounts = JSONArray()

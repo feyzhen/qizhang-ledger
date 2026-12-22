@@ -27,10 +27,10 @@ class CaptureHealth(private val context:Context) {
         return true
     }
     fun state()=CaptureReadiness(context.ledger.channels.captureEnabled(),
-        context.ledger.channels.permitted(ChannelSettings.Channel.OCR),ScreenCaptureService.current!=null,CaptureRuntime.running)
+        context.ledger.channels.systemGranted(ChannelSettings.Channel.OCR),ScreenCaptureService.current!=null,CaptureRuntime.running)
     fun message(blocker:CaptureBlocker=state().blocker)=when(blocker) {
         CaptureBlocker.PERMISSION -> DevicePermissionGuidance.current.permissionMessage
-        CaptureBlocker.CONNECTION -> "页面识别服务未连接，请检查系统服务"
+        CaptureBlocker.CONNECTION -> "页面识别服务未连接，请重新开关无障碍"
         CaptureBlocker.RUNTIME -> "后台监听未运行，请恢复识别服务"
         CaptureBlocker.DISABLED -> "识别已关闭"
         CaptureBlocker.NONE -> "识别已就绪"
@@ -39,12 +39,9 @@ class CaptureHealth(private val context:Context) {
         .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP)
     fun repairShake()=prefs.getBoolean("repairShake",false)
     fun runtimeRequested()=context.ledger.channels.captureEnabled()
-    /** Confirm the OS list as well, so a delayed AccessibilityManager callback cannot disable a valid grant. */
-    fun permissionDefinitelyMissing():Boolean {
-        if(context.ledger.channels.permitted(ChannelSettings.Channel.OCR))return false
-        val enabled=android.provider.Settings.Secure.getString(context.contentResolver,"enabled_accessibility_services").orEmpty()
-        return enabled.split(':').mapNotNull(android.content.ComponentName::unflattenFromString).none { it==captureServiceComponent(context) }
-    }
+    /** Confirm the OS settings switch itself so a bounced binding cannot be treated as revoked. */
+    fun permissionDefinitelyMissing():Boolean =
+        !context.ledger.channels.systemGranted(ChannelSettings.Channel.OCR)
     fun suspendForMissingPermission():Boolean {
         if(!context.ledger.channels.captureEnabled() || !permissionDefinitelyMissing())return false
         prefs.edit().putBoolean("repairShake",context.ledger.channels.enabled(ChannelSettings.Channel.OCR)).apply()
@@ -60,7 +57,7 @@ class CaptureHealth(private val context:Context) {
             .put("shakeReady",CaptureRuntime.sensorStatus()=="ready")
             .put("shakeStatus",CaptureRuntime.sensorStatus()).put("shakeMessage",context.ledger.shakeRuntime.statusMessage())
             .put("blocker",state.blocker.name).put("message",message(state.blocker))
-            .put("permitted",state.permitted).put("connected",state.connected).put("runtimeRunning",state.runtimeRunning)
+            .put("granted",state.granted).put("permitted",state.connected).put("connected",state.connected).put("runtimeRunning",state.runtimeRunning)
             .put("deviceGuide",DevicePermissionGuidance.payload())
             .put("lastBlockedAt",prefs.getLong("lastBlockedAt",0)).put("lastBlockedReason",prefs.getString("lastBlockedReason",""))
             .put("lastSuccessfulAt",prefs.getLong("lastSuccessfulAt",0)).put("lastSuccessfulRecordId",prefs.getLong("lastSuccessfulRecordId",0))

@@ -1,9 +1,8 @@
 package net.ankio.ledger.capture
 
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.ComponentName
 import android.content.Context
-import android.view.accessibility.AccessibilityManager
+import android.provider.Settings
+import net.ankio.ledger.core.AccessibilityGrant
 
 class ChannelSettings(private val context: Context) {
     private val preferences = context.getSharedPreferences("channels", Context.MODE_PRIVATE)
@@ -77,11 +76,29 @@ class ChannelSettings(private val context: Context) {
     fun generation(channel: Channel): Long = generations[channel] ?: 0L
     fun status(message: String) { preferences.edit().putString("last_status", message).apply() }
     fun lastStatus(): String = preferences.getString("last_status", "") ?: ""
+    /**
+     * True only while the system has actually bound our accessibility service. The settings
+     * switch can stay enabled while the service is disconnected/crashed, so UI and keep-alive
+     * state must use [systemGranted] to mean authorization and this method to mean availability.
+     */
     fun permitted(channel: Channel): Boolean = when (channel) {
         Channel.SMS, Channel.NOTIFICATION, Channel.PAGE -> false
-        Channel.OCR -> (context.getSystemService(Context.ACCESSIBILITY_SERVICE) as AccessibilityManager)
-            .getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)
-            .any { ComponentName(it.resolveInfo.serviceInfo.packageName, it.resolveInfo.serviceInfo.name) ==
-                captureServiceComponent(context) }
+        Channel.OCR -> ScreenCaptureService.current != null
+    }
+
+    /** True while the system accessibility switch still lists our service, even if unbound. */
+    fun systemGranted(channel: Channel): Boolean = when (channel) {
+        Channel.SMS, Channel.NOTIFICATION, Channel.PAGE -> false
+        Channel.OCR -> {
+            val component = captureServiceComponent(context)
+            AccessibilityGrant.contains(
+                Settings.Secure.getString(
+                    context.contentResolver,
+                    Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES,
+                ),
+                component.packageName,
+                component.className,
+            )
+        }
     }
 }

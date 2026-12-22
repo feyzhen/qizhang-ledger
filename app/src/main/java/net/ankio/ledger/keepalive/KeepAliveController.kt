@@ -46,23 +46,31 @@ object KeepAliveController {
     fun isEligible(context: Context): Boolean {
         val app = context.applicationContext as? LedgerApp ?: return false
         return app.channels.captureEnabled() &&
-            app.channels.permitted(ChannelSettings.Channel.OCR)
+            app.channels.systemGranted(ChannelSettings.Channel.OCR)
     }
 
     fun shouldRunNotification(context: Context): Boolean {
         val app = context.applicationContext as? LedgerApp ?: return false
         val settings = app.keepAliveSettings
-        return settings.canNotify() &&
-            app.channels.captureEnabled() &&
-            app.channels.permitted(ChannelSettings.Channel.OCR) &&
-            specialUseAllowed(app)
+        return keepAliveAllowed(
+            canNotify = settings.canNotify(),
+            captureEnabled = app.channels.captureEnabled(),
+            systemGranted = app.channels.systemGranted(ChannelSettings.Channel.OCR),
+            specialUseAllowed = specialUseAllowed(app),
+        )
     }
 
     /** Reconciles foreground service, notification content, accessibility overlay and tile state. */
     fun refresh(context: Context) {
         val app = context.applicationContext as? LedgerApp ?: return
         val settings = app.keepAliveSettings
-        val shouldRun = settings.canNotify() && isEligible(app) && specialUseAllowed(app)
+        val shouldRun =
+            keepAliveAllowed(
+                canNotify = settings.canNotify(),
+                captureEnabled = app.channels.captureEnabled(),
+                systemGranted = app.channels.systemGranted(ChannelSettings.Channel.OCR),
+                specialUseAllowed = specialUseAllowed(app),
+            )
         if (shouldRun) {
             KeepAliveNotification.ensureChannel(app)
             if (KeepAliveService.isRunning.value) {
@@ -89,7 +97,7 @@ object KeepAliveController {
         val app = context.applicationContext as? LedgerApp ?: return false
         return app.keepAliveSettings.canOverlay() &&
             app.channels.captureEnabled() &&
-            app.channels.permitted(ChannelSettings.Channel.OCR) &&
+            app.channels.systemGranted(ChannelSettings.Channel.OCR) &&
             ScreenCaptureService.current?.keepAliveOverlayAttached() == true
     }
 
@@ -109,6 +117,7 @@ object KeepAliveController {
             .snapshot()
             .put("captureEnabled", app.channels.captureEnabled())
             .put("permitted", app.channels.permitted(ChannelSettings.Channel.OCR))
+            .put("systemGranted", app.channels.systemGranted(ChannelSettings.Channel.OCR))
             .put("notificationGranted", notificationsGranted(app))
             .put(
                 "notificationsEnabled",

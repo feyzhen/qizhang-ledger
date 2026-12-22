@@ -13,4 +13,9 @@ class CaptureReadinessTest {
         assertEquals(CaptureBlocker.DISABLED,CaptureReadiness(false,false,false,false).blocker)
         assertEquals(CaptureBlocker.NONE,CaptureReadiness(true,true,true,true).blocker)
     }
+    @Test fun grantedButUnboundServiceIsConnectionNotPermission() {
+        assertEquals(CaptureBlocker.CONNECTION,CaptureReadiness(true,true,false,false).blocker)
+        assertEquals(CaptureBlocker.CONNECTION,CaptureReadiness(true,true,false,true).blocker)
+        assertEquals(CaptureBlocker.PERMISSION,CaptureReadiness(true,false,true,false).blocker)
+    }
 }

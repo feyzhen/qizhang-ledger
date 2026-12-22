@@ -165,14 +165,16 @@ function drawSettings(){
   toggle.disabled=!!app&&!app.installed&&!app.selected;
   toggle.title=app&&!app.installed?'请先安装'+app.label:'';
  }
- $('automatic-status-label').textContent=automatic.enabled?(!channels.ocr?.permitted?'等待页面识别授权':automationRunning?'已开启 · 仅识别所选应用的支付成功页':'正在启动识别服务'):'首次开启，将引导完成页面识别授权';
+ $('automatic-status-label').textContent=automatic.enabled?(!(channels.ocr?.granted??channels.ocr?.permitted)?'等待页面识别授权':!channels.ocr?.permitted?'服务未连接 · 请重新开关无障碍':automationRunning?'已开启 · 仅识别所选应用的支付成功页':'正在启动识别服务'):'首次开启，将引导完成页面识别授权';
  for(const toggle of document.querySelectorAll('[data-channel]')){
-  const key=toggle.dataset.channel,state=channels[key]||{enabled:false,permitted:false};
+  const key=toggle.dataset.channel,state=channels[key]||{enabled:false,permitted:false,granted:false};
+  const granted=state.granted??state.permitted;
   toggle.setAttribute('aria-checked',String(!!state.enabled));
   let label=state.enabled?'已开启':'已关闭';
-  if(state.enabled&&!state.permitted)label='等待授权';
+  if(state.enabled&&!granted)label='等待授权';
+  else if(state.enabled&&!state.permitted)label='服务未连接';
   else if(state.enabled&&state.permitted)label=key==='ocr'?(captureHealth.shakeMessage||'正在启动摇动监听'):key==='sms'?'等待交易短信':state.connected?'已连接':'等待连接';
-  const detail=!state.enabled&&state.permitted?'系统仍授权':key==='ocr'?(state.enabled?'检查后台设置':'截图识别'):key==='sms'?'银行交易短信':'交易通知';
+  const detail=!state.enabled&&granted?'系统仍授权':key==='ocr'?(state.enabled?(state.permitted?'检查后台设置':'重新开关无障碍'):'截图识别'):key==='sms'?'银行交易短信':'交易通知';
   const copy=toggle.dataset.channel==='ocr'?document.querySelector('[data-channel-info=ocr]'):toggle.parentElement.querySelector('.setting-copy');
   copy.querySelector('.permission').textContent=`${label} · ${detail}`;
   copy.setAttribute('aria-label',`${toggle.getAttribute('aria-label')}，${label}，${detail}`);
